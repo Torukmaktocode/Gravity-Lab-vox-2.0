@@ -769,3 +769,15 @@ Se mide el tiempo de respuesta (envío → respuesta recibida) y se muestra bajo
 - Reporte: en movil vertical el titulo salia gigante en 2 lineas y aparecia el bloque de estado vacio (icono + "Que objecion te estan poniendo?") empujando el layout; debia verse como la referencia: kicker "GRAVITY SYMBIOSIS" + titulo en 1 linea + input anclado abajo, sin bloque extra.
 - Fix en `frontend/src/main.css` (`@media (max-width:768px) and (orientation:portrait)`): `header` margin-top 34vh y padding-top 0; se fuerza visible el kicker (`header > div.inline-flex { display:inline-flex !important }`); `#closer-title` font-size `clamp(1.35rem, 6.2vw, 2rem)` con `line-height:1.2` y `white-space:nowrap`; `#view-closer:not(.closer-sent) #closer-empty { display:none }`.
 - Verificado en navegador (390x844, tema claro): kicker visible, titulo 24px en una linea (~y=378), empty oculto, composer sticky abajo.
+
+## Closer empty en desktop + deploy en rama master (2026-12-30)
+- `frontend/src/main.css` (media desktop/landscape): en estado inicial (`#view-closer:not(.closer-sent)`) `.closer-thread` y `#closer-empty` pasan a `display:none` (antes `.closer-thread` tenia `order:3` + padding y `#closer-empty` padding, dejando una seccion vacia debajo del input en escritorio; el bloque empty con texto ya no existe en `index.html`).
+- `.github/workflows/deploy-frontend.yml` y `deploy-backend.yml`: `branches: [main]` -> `[master]`. La rama real del repo es `master`; por eso los pusheos no disparaban el deploy a S3/CloudFront y el servidor quedaba con una build vieja (con el bloque empty visible).
+- `start_frontend.bat` y `start_backend.bat` apuntaban por error a `gravitysymbiosisv_clon-main`; corregidos a `Gravity Lab vox 2.0`.
+- Verificado: `npm run typecheck` y `npm run lint` en 0 errores.
+
+## Asistente — botón de menú móvil (2026-12-30)
+- En `#view-assistant` el `.topbar` está oculto (`body:has(#view-assistant:not(.hidden)) .topbar`), así que en móvil no había forma de abrir el sidebar con el iframe a pantalla completa. Se agregó `#assistant-menu-btn` (ícono de panel) en `frontend/index.html` dentro de `.main-wrapper`, antes de `<main>`.
+- `frontend/src/dashboard.css`: botón `position: fixed; top: 10px; left: 10px; z-index: 45; 44x44px; radius 12px`; `display: none` por defecto y `display: inline-flex` solo en `@media (max-width: 768px)` cuando `#view-assistant` está visible. Hover/active violeta `rgba(124,58,237,0.08)` / color `#6d28d9` (tema claro).
+- `frontend/src/app.ts`: `assistantMenuBtn` se sumó a `allToggleBtns`, reutilizando el mismo `toggleSidebar` (en móvil hace `sidebar.classList.toggle('open')`). Al abrirse, el sidebar (`z-index: 50`) cubre el botón y se cierra con `#sidebar-close` o el click fuera del handler existente.
+- Verificado en navegador (390x844, `/lab/asistente`): botón visible en (10,10) 44x44 con topbar oculto y sidebar cerrado; click → `.sidebar.open` en x=0 ancho 280; en 1280px el botón queda `display: none`. `npm run typecheck` y `npm run lint` en 0 errores.

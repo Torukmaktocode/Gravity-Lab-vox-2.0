@@ -2213,6 +2213,35 @@ input[type="date"] {
 body:has(#view-assistant:not(.hidden)) .topbar {
   display: none !important;
 }
+/* Botón de menú móvil del Asistente (el topbar está oculto en esta vista) */
+#assistant-menu-btn {
+  display: none;
+  position: fixed;
+  top: 10px;
+  left: 10px;
+  z-index: 45;
+  width: 44px;
+  height: 44px;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: #7c7c92;
+  cursor: pointer;
+  transition: background 0.2s ease, color 0.2s ease;
+}
+#assistant-menu-btn:hover,
+#assistant-menu-btn:active {
+  background: rgba(124, 58, 237, 0.08);
+  color: #6d28d9;
+}
+@media (max-width: 768px) {
+  body:has(#view-assistant:not(.hidden)) #assistant-menu-btn {
+    display: inline-flex;
+  }
+}
 .content-area:has(#view-assistant:not(.hidden)) {
   padding: 0 !important;
   overflow: hidden !important;

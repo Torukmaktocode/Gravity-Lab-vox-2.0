@@ -2034,14 +2034,10 @@ footer {
     margin-top: 14vh;
   }
   #view-closer:not(.closer-sent) .closer-thread {
-    order: 3;
-    flex: 0 0 auto;
-    padding-top: 10px;
-    padding-bottom: 24px;
+    display: none;
   }
   #view-closer:not(.closer-sent) #closer-empty {
-    padding: 18px 0 28px;
-    gap: 12px;
+    display: none;
   }
 }
 /* Modo vertical móvil: el cuadro vuelve a anclarse abajo */

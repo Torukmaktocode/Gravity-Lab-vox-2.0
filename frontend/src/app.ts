@@ -954,8 +954,9 @@ document.addEventListener('DOMContentLoaded', async () => {
   const sidebarToggleBtn = document.getElementById('sidebar-toggle') as HTMLButtonElement | null;
   const sidebarHeaderBtn = document.getElementById('sidebar-toggle-header') as HTMLButtonElement | null;
   const sidebarCollapsedBtn = document.getElementById('sidebar-toggle-collapsed') as HTMLButtonElement | null;
+  const assistantMenuBtn = document.getElementById('assistant-menu-btn') as HTMLButtonElement | null;
   const sidebarEl = document.querySelector('.sidebar') as HTMLElement | null;
-  const allToggleBtns = [sidebarToggleBtn, sidebarHeaderBtn, sidebarCollapsedBtn].filter(Boolean) as HTMLButtonElement[];
+  const allToggleBtns = [sidebarToggleBtn, sidebarHeaderBtn, sidebarCollapsedBtn, assistantMenuBtn].filter(Boolean) as HTMLButtonElement[];
   if (sidebarEl && allToggleBtns.length) {
     // restaura estado guardado
     const savedCollapsed = localStorage.getItem('gravity_sidebar_collapsed') === '1';
