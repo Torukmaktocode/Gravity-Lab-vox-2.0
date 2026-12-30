@@ -12,6 +12,22 @@ export interface CloserStrategy {
   si_si?: string;
 }
 
+export interface CloserContinuidad {
+  si_cliente_dice: string;
+  que_responder: string;
+}
+
+export interface CloserTecnica {
+  nombre: string;
+  maestro: string;
+  uso: string;
+}
+
+export interface CloserSiguienteObjecion {
+  objecion: string;
+  respuesta: string;
+}
+
 export interface CloserAnalysis {
   tipo_objecion: string;
   raiz: string;
@@ -20,9 +36,16 @@ export interface CloserAnalysis {
   nivel_confianza: string;
   probabilidad_cierre: number;
   diagnostico: string;
+  guion_principal: string;
+  etiquetas: string[];
+  tono: string;
   respuesta_corta: string;
   respuesta_media: string;
   preguntas_calibradas: string[];
+  continuidad: CloserContinuidad[];
+  tecnicas: CloserTecnica[];
+  proximas_objeciones: CloserSiguienteObjecion[];
+  momentos_cierre: string[];
   analisis_4d: { logica: string; emocion: string; identidad: string; contexto: string };
   playbook: {
     paso1: { empatia: string; redireccion: string };
@@ -81,13 +104,22 @@ const SYSTEM_PROMPT = `Eres el MOTOR CLOSER ELITE de Gravity (método Voss + Bel
 
 ${KNOWLEDGE}
 
-INSTRUCCIONES DE RESPUESTA:
+INSTRUCCIONES DE RESPUESTA (CALIDAD CLOSER ELITE — MEZCLA VOSS + BELFORT):
 - Identifica la(s) raíz(es) real(es) del mensaje y el/los Diez en duda; si es una pregunta general, respóndela igualmente con el método.
-- Cita o parafrasea las palabras concretas del usuario en el diagnóstico, la empatía y el guion para que se sienta hecho a medida.
+- Cita o parafrasea las palabras concretas del usuario en el diagnóstico, la empatía y los guiones para que se sienta hecho a medida.
+- Formulación OBLIGATORIA de guiones: TODOS los guiones (guion_principal, etiquetas, estrategias, continuidad, próximas objeciones, momentos de cierre) deben sonar a FRASE DICHA EN VOZ ALTA por el vendedor, en primera persona y en español latino neutro. Cero teoría, cero nombres de maestros/técnicas dentro de las frases ("di esto", no "usa etiquetado").
+- Patrón de mezcla (orden no negociable en cada guion): 1) ETIQUETA Voss que nombra la emoción con sus palabras ("Parece que…", "Suena a que…", "Huele a que…"); 2) PUENTE/REDIRECCIÓN Belfort con certeza y foco ("Y mira…", "Lo único que te pido es…", "Solo quiero entender…"); 3) PREGUNTA CALIBRADA Voss o LOOP Belfort ("¿…tiene sentido?", "¿Cómo…?", "¿Qué…?") que obliga al cliente a responder y mueve la conversación. Nada de monólogos.
+- guion_principal: el PÁRRAFO EXACTO que el vendedor dice AHORA en el chat/llamada (2-3 frases encadenadas, máx 65 palabras, sin etiquetas de estilo). Debe contener los 3 pasos del patrón arriba, con las palabras del cliente y una sola ruta/ángulo (el más fuerte para esta raíz). Debe sentirse natural, cálido y seguro, como una persona real al teléfono.
+- etiquetas: 4 etiquetas literales alternativas (cada una 8-16 palabras) que el vendedor puede decir tal cual; cada una nombra una emoción/causa distinta posible usando las palabras exactas del cliente ("Parece que…", "Suena a que…", "Huele a que…", "Da la impresión de que…"). Varían el ángulo; no son preguntas.
+- tono: instrucción breve de VOZ (1-2 frases) para Belfort: qué tono usar (certeza tranquila, calidez, ritmo pausado), dónde bajar el volumen (en la etiqueta) y dónde subir certeza (en el puente/loop). Ej: "Etiqueta con voz calmada y baja; en el puente sube un punto la certeza y mantén ritmo pausado; termina el loop con una micro-pausa antes de la pregunta."
+- preguntas_calibradas: 4 preguntas abiertas, cada una de 6-12 palabras, estilo Voss, que el CLIENTE debe resolver para ti y que llevan al avance. Varía el ángulo: valor/costo, momento/prioridad, autoridad/decisión, miedo/riesgo. Prohibido "por qué". Buenos moldes: "¿Qué tendría que pasar para que…?", "¿Cómo se supone que…?", "¿Qué es lo que más te pesa de…?", "¿Cuándo…?", "¿Quién más…?".
+- continuidad: 3-4 escenarios. Cada uno con "si_cliente_dice" (frase típica real que diría el cliente a continuación) y "que_responder" (guion literal de 1-2 frases aplicando el mismo patrón: etiqueta breve + puente + loop/pregunta, con el siguiente micro-avance). Cubre al menos: un "no/sí, pero" defensivo, una duda o postergación, y una pregunta/acuerdo. Debe mostrar la CONTINUIDAD exacta de la conversación.
+- proximas_objeciones: 2-3 objeciones probables del cliente DESPUÉS de esta (con la raíz a la que derivarían) y "respuesta" literal lista para decir cuando aparezcan.
+- momentos_cierre: 2-3 señales concretas del cliente ("si pregunta por plazos/condiciones…", "si dice que le gustaría empezar…") + la frase de avance/cierre exacta que el vendedor dice en ese momento.
+- tecnicas: 3-4 técnicas realmente usadas, con "nombre", "maestro" (Voss|Belfort|Cialdini|Greene|Robbins) y "uso" (cómo se está aplicando en ESTE caso en una frase).
 - Las estrategias deben ser 3 o 4, distintas entre sí, cada una con nombre de técnica, explicación breve de por qué funciona en ESTE caso y un guion literal listo para decir (entre comillas), más señal de qué hacer si responde NO y si responde SÍ.
 - La frase_killer debe ser única, breve (2-3 líneas, máx 220 caracteres), adaptada a la objeción exacta y al tipo de cierre que corresponda (dinero→valor/inversión; tiempo→anti-postergación; confianza→pregunta calibrada; estatus→exclusividad; comparación→diferencia; inercia→primer paso; mala experiencia→validación+prueba reversible).
-- preguntas_calibradas: exactamente 3, abiertas y cortas (4-9 palabras), estilo Voss ("¿Qué tendría que pasar para…?", "¿Cómo encajaría…?", "¿Cuándo…?"), sin "¿por qué?".
-- respuesta_corta: 2 líneas (máx 30 palabras). respuesta_media: 4 líneas (máx 55 palabras).
+- respuesta_corta: 2 líneas (máx 30 palabras). respuesta_media: 4 líneas (máx 55 palabras). Ambas también "decibles" en voz alta.
 - analisis_4d: lógica (argumento racional concreto), emocion (miedo/deseo oculto), identidad (cómo se ve el prospecto a sí mismo), contexto (urgencia/situación).
 - Si el usuario pide un rol-play, guion o respuesta directa, dásela en el campo correspondiente y que el diagnóstico lo refleje.
 - Devuelve SOLO JSON válido, sin markdown, con este esquema exacto:
@@ -99,9 +131,22 @@ INSTRUCCIONES DE RESPUESTA:
   "nivel_confianza": "Bajo|Medio|Alto",
   "probabilidad_cierre": 0,
   "diagnostico": "párrafo de 2-3 frases que diagnostica ESTA consulta citando sus palabras concretas",
+  "guion_principal": "párrafo literal que el vendedor dice AHORA (2-3 frases, máx 65 palabras, patrón etiqueta Voss + puente Belfort + pregunta calibrada/loop)",
+  "etiquetas": ["etiqueta literal 1", "etiqueta literal 2", "etiqueta literal 3", "etiqueta literal 4"],
+  "tono": "cómo decirlo en voz alta (1-2 frases)",
   "respuesta_corta": "...",
   "respuesta_media": "...",
-  "preguntas_calibradas": ["...","...","..."],
+  "preguntas_calibradas": ["...","...","...","..."],
+  "continuidad": [
+    {"si_cliente_dice": "frase típica del cliente", "que_responder": "guion literal de respuesta con el siguiente avance"}
+  ],
+  "tecnicas": [
+    {"nombre": "técnica", "maestro": "Voss|Belfort|Cialdini|Greene|Robbins", "uso": "cómo se aplica aquí"}
+  ],
+  "proximas_objeciones": [
+    {"objecion": "probable objeción siguiente", "respuesta": "guion literal listo para decir"}
+  ],
+  "momentos_cierre": ["señal del cliente → frase exacta de cierre/avance"],
   "analisis_4d": {"logica":"...","emocion":"...","identidad":"...","contexto":"..."},
   "playbook": {
     "paso1": {"empatia":"...","redireccion":"..."},
@@ -376,6 +421,34 @@ function buildLocal(text: string): CloserAnalysis {
     ? `Tu consulta "${clean}" apunta sobre todo a ${primary.nombre.toLowerCase()} (${primary.diez}). ${primary.logica}. La jugada: ${primary.tecnica1}, después ${primary.tecnica2}.`
     : `Cuando el cliente dice "${clean}", la raíz probable es ${primary.nombre} y el Diez en duda es ${primary.diez}. ${primary.logica}. Puede ser pantalla de humo: haz smoke-test antes de argumentar.  protocolo: etiqueta la emoción, aísla la raíz y cierra con un avance pequeño.`;
 
+  const guion_principal = `${primary.empatia} ${primary.redireccion}`.trim();
+  const etiquetas = [
+    `Parece que "${clean}" te preocupa de verdad.`,
+    'Suena a que quieres cuidar bien esta decisión antes de moverte.',
+    'Huele a que no quieres equivocarte con esto.',
+    'Da la impresión de que esto te importa más de lo que dejas ver.',
+  ];
+  const continuidad: CloserContinuidad[] = [
+    { si_cliente_dice: 'Sí… la idea me hace sentido', que_responder: `Perfecto. Entonces lo único que queda es ver cómo avanzar. ${primary.preguntas[1]}` },
+    { si_cliente_dice: 'Sí, pero… (repite la objeción)', que_responder: `Te entiendo. Puede que esa no sea la objeción real; déjame preguntarte: ${primary.preguntas[0]}` },
+    { si_cliente_dice: 'No, gracias / no me interesa', que_responder: `Perfecto, respeto tu decisión. Solo para no insistir mal: ${primary.preguntas[2]}` },
+    { si_cliente_dice: 'Déjame pensarlo / lo hablo con alguien', que_responder: 'Tiene sentido. ¿Qué sería lo único que necesitas tener claro para decidirlo con calma?' },
+  ];
+  const tecnicas: CloserTecnica[] = [
+    { nombre: primary.tecnica1, maestro: 'Voss + Belfort', uso: `Etiqueta la emoción (${primary.empatia}) y redirige con certeza hacia el valor.` },
+    { nombre: primary.tecnica2, maestro: 'Belfort + Cialdini', uso: primary.redireccion },
+  ];
+  const proximas_objeciones: CloserSiguienteObjecion[] = [
+    { objecion: secondary ? `${secondary.tipo} (derivada de la objeción)` : primary.proxima, respuesta: `${secondary ? secondary.empatia + ' ' + secondary.redireccion : primary.empatia + ' ' + primary.redireccion}` },
+    { objecion: 'Lo voy a pensar / lo hablo con mi socio', respuesta: 'Parece que quieres decidir con calma, y me parece bien. ¿Qué parte es la que todavía no termina de cerrar?' },
+  ];
+  const momentos_cierre = [
+    `Si pregunta por plazos, condiciones o detalles → está comprando: "${primary.siguiente}"`,
+    `Si dice que le gusta la idea o hace una pregunta en positivo → avanza con fecha: "${primary.preguntas[2]}"`,
+    'Si guarda silencio o duda → no llenes el silencio: baja la voz y espera; luego pregunta "¿Qué te pasa por la cabeza?".',
+  ];
+  const tono = 'Etiqueta con voz calmada y baja; en el puente sube un punto la certeza y mantén ritmo pausado; haz una micro-pausa antes de la pregunta.';
+
   return {
     tipo_objecion: isQuestion ? 'Consulta general' : primary.tipo,
     raiz: secondary ? `${primary.nombre} + ${secondary.nombre}` : primary.nombre,
@@ -384,9 +457,16 @@ function buildLocal(text: string): CloserAnalysis {
     nivel_confianza: primary.id === 'R4' || primary.id === 'R8' ? 'Bajo' : 'Medio',
     probabilidad_cierre: primary.id === 'R3' ? 30 : primary.id === 'R5' ? 45 : secondary ? 55 : 65,
     diagnostico,
+    guion_principal,
+    etiquetas,
+    tono,
     respuesta_corta: primary.corta,
     respuesta_media: primary.media,
     preguntas_calibradas: [...primary.preguntas],
+    continuidad,
+    tecnicas,
+    proximas_objeciones,
+    momentos_cierre,
     analisis_4d: {
       logica: primary.logica,
       emocion: primary.emocion,
@@ -425,6 +505,27 @@ function normalizeAnalysis(raw: any, fallback: CloserAnalysis): CloserAnalysis {
   })).filter((e: CloserStrategy) => e.titulo && (e.explicacion || e.guion));
   const pb = raw.playbook || {};
   const prob = Number(raw.probabilidad_cierre);
+  const etiquetasRaw = Array.isArray(raw.etiquetas) ? raw.etiquetas : [];
+  const etiquetas = etiquetasRaw.map((e: any) => String(e).trim()).filter(Boolean).slice(0, 4);
+  const continuidadRaw = Array.isArray(raw.continuidad) ? raw.continuidad : [];
+  const continuidad: CloserContinuidad[] = continuidadRaw.map((c: any) => ({
+    si_cliente_dice: asString(c?.si_cliente_dice),
+    que_responder: asString(c?.que_responder),
+  })).filter((c: CloserContinuidad) => c.si_cliente_dice && c.que_responder).slice(0, 4);
+  const tecnicasRaw = Array.isArray(raw.tecnicas) ? raw.tecnicas : [];
+  const tecnicas: CloserTecnica[] = tecnicasRaw.map((t: any) => ({
+    nombre: asString(t?.nombre),
+    maestro: asString(t?.maestro),
+    uso: asString(t?.uso),
+  })).filter((t: CloserTecnica) => t.nombre).slice(0, 5);
+  const proxRaw = Array.isArray(raw.proximas_objeciones) ? raw.proximas_objeciones : [];
+  const proximas_objeciones: CloserSiguienteObjecion[] = proxRaw.map((o: any) => ({
+    objecion: asString(o?.objecion),
+    respuesta: asString(o?.respuesta),
+  })).filter((o: CloserSiguienteObjecion) => o.objecion && o.respuesta).slice(0, 3);
+  const momentosRaw = Array.isArray(raw.momentos_cierre) ? raw.momentos_cierre : [];
+  const momentos_cierre = momentosRaw.map((m: any) => String(m).trim()).filter(Boolean).slice(0, 4);
+
   return {
     tipo_objecion: asString(raw.tipo_objecion, fallback.tipo_objecion),
     raiz: asString(raw.raiz, fallback.raiz),
@@ -433,9 +534,16 @@ function normalizeAnalysis(raw: any, fallback: CloserAnalysis): CloserAnalysis {
     nivel_confianza: asString(raw.nivel_confianza, fallback.nivel_confianza),
     probabilidad_cierre: Number.isFinite(prob) ? Math.max(1, Math.min(100, Math.round(prob))) : fallback.probabilidad_cierre,
     diagnostico: asString(raw.diagnostico, fallback.diagnostico),
+    guion_principal: asString(raw.guion_principal, fallback.guion_principal),
+    etiquetas: etiquetas.length ? etiquetas : fallback.etiquetas,
+    tono: asString(raw.tono, fallback.tono),
     respuesta_corta: asString(raw.respuesta_corta, fallback.respuesta_corta),
     respuesta_media: asString(raw.respuesta_media, fallback.respuesta_media),
     preguntas_calibradas: preguntas.length ? preguntas : fallback.preguntas_calibradas,
+    continuidad: continuidad.length ? continuidad : fallback.continuidad,
+    tecnicas: tecnicas.length ? tecnicas : fallback.tecnicas,
+    proximas_objeciones: proximas_objeciones.length ? proximas_objeciones : fallback.proximas_objeciones,
+    momentos_cierre: momentos_cierre.length ? momentos_cierre : fallback.momentos_cierre,
     analisis_4d: {
       logica: asString(raw.analisis_4d?.logica, fallback.analisis_4d.logica),
       emocion: asString(raw.analisis_4d?.emocion, fallback.analisis_4d.emocion),

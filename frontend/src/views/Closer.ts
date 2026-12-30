@@ -317,7 +317,14 @@ function renderPlaybook(data: any): string {
   const corta = data.respuesta_corta || '';
   const media = data.respuesta_media || '';
   const diagnostico = data.diagnostico || '';
+  const guionPrincipal = data.guion_principal || '';
+  const tono = data.tono || '';
+  const etiquetas: string[] = Array.isArray(data.etiquetas) ? data.etiquetas : [];
   const preguntas: string[] = Array.isArray(data.preguntas_calibradas) ? data.preguntas_calibradas : [];
+  const continuidad: any[] = Array.isArray(data.continuidad) ? data.continuidad : [];
+  const tecnicas: any[] = Array.isArray(data.tecnicas) ? data.tecnicas : [];
+  const proximas: any[] = Array.isArray(data.proximas_objeciones) ? data.proximas_objeciones : [];
+  const momentos: string[] = Array.isArray(data.momentos_cierre) ? data.momentos_cierre : [];
   const pb = data.playbook || {};
   const killer = pb?.paso4?.frase_killer || '';
   const meta = [
@@ -342,6 +349,25 @@ function renderPlaybook(data: any): string {
       ${meta.length ? `<div class="closer-meta text-[10px] uppercase tracking-widest text-gray-500 font-mono mb-3">${meta.map((m: string) => md(m)).join(' · ')}</div>` : ''}
 
       <p class="closer-conv-p">${md(diagnostico)}</p>
+
+      ${guionPrincipal ? `
+      <div class="closer-playbook-title">
+        <span class="closer-playbook-mark">DILO ASÍ</span>
+        <span class="closer-playbook-name">GUION PRINCIPAL</span>
+      </div>
+      <blockquote class="closer-script closer-script-killer"><span class="closer-script-label">Tú dices ahora</span><p>"${md(guionPrincipal)}"</p></blockquote>
+      ${tono ? `<p class="closer-strategy-text closer-calibrated-hint">Tono: ${md(tono)}</p>` : ''}` : ''}
+
+      ${etiquetas.length ? `
+      <div class="closer-divider"></div>
+      <div class="closer-playbook-title">
+        <span class="closer-playbook-mark">ETIQUETAS</span>
+        <span class="closer-playbook-name">VOSS</span>
+      </div>
+      <p class="closer-strategy-text closer-calibrated-hint">Nombra la emoción con sus palabras antes de argumentar. Elige una y dila tal cual, con voz calmada.</p>
+      <ul class="closer-calibrated">
+        ${etiquetas.map((e, i) => `<li class="closer-calibrated-item"><span class="closer-calibrated-num">L${i + 1}</span><span>"${md(e)}"</span></li>`).join('')}
+      </ul>` : ''}
 
       <div class="closer-version closer-version-short">
         <span class="closer-version-tag">Respuesta rápida · 2 líneas</span>
@@ -372,6 +398,34 @@ function renderPlaybook(data: any): string {
         </li>`).join('')}
       </ol>` : ''}
 
+      ${continuidad.length ? `
+      <div class="closer-divider"></div>
+      <div class="closer-playbook-title">
+        <span class="closer-playbook-mark">CONTINUIDAD</span>
+        <span class="closer-playbook-name">SI EL CLIENTE DICE → TÚ RESPONDES</span>
+      </div>
+      <ol class="closer-strategies">
+        ${continuidad.map((c: any) => `
+        <li class="closer-strategy">
+          <h4 class="closer-strategy-title">Si dice: "${md(String(c.si_cliente_dice || ''))}"</h4>
+          <blockquote class="closer-script"><span class="closer-script-label">Tú</span><p>"${md(String(c.que_responder || ''))}"</p></blockquote>
+        </li>`).join('')}
+      </ol>` : ''}
+
+      ${tecnicas.length ? `
+      <div class="closer-divider"></div>
+      <div class="closer-playbook-title">
+        <span class="closer-playbook-mark">TÉCNICAS</span>
+        <span class="closer-playbook-name">APLICADAS</span>
+      </div>
+      <ol class="closer-strategies">
+        ${tecnicas.map((t: any) => `
+        <li class="closer-strategy">
+          <h4 class="closer-strategy-title">${md(String(t.nombre || 'Técnica'))}${t.maestro ? ` <span class="text-[10px] text-gray-500 font-mono uppercase tracking-widest">· ${md(String(t.maestro))}</span>` : ''}</h4>
+          ${t.uso ? `<p class="closer-strategy-text">${md(String(t.uso))}</p>` : ''}
+        </li>`).join('')}
+      </ol>` : ''}
+
       ${killer ? `
       <div class="closer-divider"></div>
 
@@ -388,9 +442,33 @@ function renderPlaybook(data: any): string {
         <span class="closer-playbook-mark">PREGUNTAS</span>
         <span class="closer-playbook-name">CALIBRADAS</span>
       </div>
-      <p class="closer-strategy-text closer-calibrated-hint">Preguntas abiertas estilo Chris Voss para desarmar la objeción sin confrontar y avanzar la venta.</p>
+      <p class="closer-strategy-text closer-calibrated-hint">Úsalas de a UNA; deja que el cliente las resuelva y haz una micro-pausa después de preguntar.</p>
       <ul class="closer-calibrated">
         ${preguntas.map((q, i) => `<li class="closer-calibrated-item"><span class="closer-calibrated-num">Q${i + 1}</span><span>${md(q)}</span></li>`).join('')}
+      </ul>` : ''}
+
+      ${proximas.length ? `
+      <div class="closer-divider"></div>
+      <div class="closer-playbook-title">
+        <span class="closer-playbook-mark">PRÓXIMAS</span>
+        <span class="closer-playbook-name">OBJECIONES PROBABLES</span>
+      </div>
+      <ol class="closer-strategies">
+        ${proximas.map((o: any) => `
+        <li class="closer-strategy">
+          <h4 class="closer-strategy-title">Si aparece: "${md(String(o.objecion || ''))}"</h4>
+          <blockquote class="closer-script"><span class="closer-script-label">Tú</span><p>"${md(String(o.respuesta || ''))}"</p></blockquote>
+        </li>`).join('')}
+      </ol>` : ''}
+
+      ${momentos.length ? `
+      <div class="closer-divider"></div>
+      <div class="closer-playbook-title">
+        <span class="closer-playbook-mark">OCASIONES</span>
+        <span class="closer-playbook-name">DE CIERRE</span>
+      </div>
+      <ul class="closer-calibrated">
+        ${momentos.map((m, i) => `<li class="closer-calibrated-item"><span class="closer-calibrated-num">${i + 1}</span><span>${md(m)}</span></li>`).join('')}
       </ul>` : ''}
 
       <div class="closer-divider"></div>
