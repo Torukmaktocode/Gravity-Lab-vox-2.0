@@ -134,6 +134,7 @@ REGLAS DE SALIDA (OBLIGATORIAS):
 10. CAMBIO DE CREENCIA: identifica la creencia que frena al cliente y reencuádrala con un insight (verdad incómoda, costo de inacción o nueva perspectiva) que le haga cambiar de opinión; no des información, provoca un giro de perspectiva.
 11. ANTI-REPETICIÓN: si hay historial de la conversación, NO repitas etiquetas, aperturas ("Parece que…"), estructura, preguntas ni frases de respuestas anteriores. Varía apertura, etiqueta, técnica principal, metáfora y ángulo en cada respuesta.
 12. PÁRRAFOS: la versión corta es de 2 líneas completas; la extendida de 4 líneas completas; ambas deben impactar por sí solas. El resto complementa sin repetir lo ya dicho.
+13. LENGUAJE NEUTRO Y MULTI-INDUSTRIA: esta herramienta la usan hombres y mujeres de cualquier rubro (real estate, autos, seguros, retail, servicios, B2B...). No asumas industria, producto ni género del vendedor/cliente; adáptate a lo que diga la consulta. Escribe guiones con español neutro en género: evita adjetivos con género sobre el vendedor o el cliente ('cansado/cansada', 'listo/lista', 'seguro/segura'); usa 'tú', 'tu cliente', 'la persona', 'quien decide', 'con confianza', '¿avanzamos?'. Si no hay datos del rubro, usa lenguaje amplio que sirva para cualquier industria.
 DEVUELVE SOLO JSON VÁLIDO (sin markdown) CON ESTA ESTRUCTURA EXACTA:
 {
   "tipo_objecion": "Precio|Confianza|Estatus|Tiempo|Necesidad|Comparación|Inercia|Mala experiencia|Consulta general",
