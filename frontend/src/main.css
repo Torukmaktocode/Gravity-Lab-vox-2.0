@@ -2058,10 +2058,19 @@ footer {
     max-width: 50rem;
   }
   #view-closer header {
-    margin-top: 32vh;
+    margin-top: 34vh;
+    padding-top: 0 !important;
+  }
+  #view-closer header > div.inline-flex {
+    display: inline-flex !important;
   }
   #view-closer #closer-title {
-    font-size: clamp(3.5rem, 11vw, 5.5rem);
+    font-size: clamp(1.35rem, 6.2vw, 2rem);
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+  #view-closer:not(.closer-sent) #closer-empty {
+    display: none;
   }
 }
 
