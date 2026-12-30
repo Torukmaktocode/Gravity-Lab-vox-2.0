@@ -2016,6 +2016,34 @@ footer {
   }
 }
 
+/* Fix desktop/landscape: estado inicial sin solapes (titulo arriba, input debajo,
+   empty state debajo del input). Tras enviar vuelve al flujo normal sticky abajo. */
+@media (min-width: 769px), (orientation: landscape) and (min-width: 640px) {
+  #view-closer:not(.closer-sent) .closer-composer {
+    position: static;
+    order: 2;
+    left: auto;
+    top: auto;
+    transform: none;
+    margin: 16px auto 0;
+    width: 100%;
+    max-width: 50rem;
+    padding-bottom: 0;
+  }
+  #view-closer:not(.closer-sent) header {
+    margin-top: 14vh;
+  }
+  #view-closer:not(.closer-sent) .closer-thread {
+    order: 3;
+    flex: 0 0 auto;
+    padding-top: 10px;
+    padding-bottom: 24px;
+  }
+  #view-closer:not(.closer-sent) #closer-empty {
+    padding: 18px 0 28px;
+    gap: 12px;
+  }
+}
 /* Modo vertical móvil: el cuadro vuelve a anclarse abajo */
 @media (max-width: 768px) and (orientation: portrait) {
   #view-closer .closer-composer {
