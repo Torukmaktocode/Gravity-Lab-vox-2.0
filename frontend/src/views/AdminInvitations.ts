@@ -1,10 +1,23 @@
 import { supaClient } from '../api/supa-client.js';
+import { store } from '../lib/store.js';
 
 export async function init() {
-  const company = await supaClient.getMyCompany();
-  if (!company) {return;}
+  const isSuper = store.currentProfile?.role === 'super_admin';
+  let invitations: any[];
 
-  const invitations = await supaClient.getCompanyInvitations(company.id);
+  if (isSuper) {
+    const { data, error } = await supaClient.client
+      .from('company_invitations')
+      .select('*, company:companies(name)')
+      .order('created_at', { ascending: false });
+    if (error) { console.warn('Error fetching all invitations:', error); }
+    invitations = data || [];
+  } else {
+    const company = await supaClient.getMyCompany();
+    if (!company) {return;}
+    invitations = await supaClient.getCompanyInvitations(company.id);
+  }
+
   const tbody = document.getElementById('invitations-table-body');
   if (!tbody) {return;}
 
@@ -22,7 +35,7 @@ export async function init() {
     else if (isExpired) { status = 'Expirada'; statusClass = 'text-red-400'; }
     else { status = 'Pendiente'; statusClass = 'text-yellow-400'; }
     return `<tr class="border-b border-gray-800">
-      <td class="p-4 text-gray-300">${inv.email}</td>
+      <td class="p-4 text-gray-300">${inv.email}${isSuper && inv.company ? `<div class="text-[10px] text-gray-500">${inv.company.name}</div>` : ''}</td>
       <td class="p-4"><span class="text-[10px] uppercase font-bold ${inv.role === 'admin' ? 'text-primary' : 'text-gray-400'}">${inv.role === 'admin' ? 'Admin' : 'Usuario'}</span></td>
       <td class="p-4"><span class="text-xs font-bold ${statusClass}">${status}</span></td>
       <td class="p-4 text-gray-400 text-xs">${new Date(inv.created_at).toLocaleDateString()}</td>

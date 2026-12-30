@@ -46,7 +46,7 @@ const ROUTES: Record<string, AdminRoute> = {
   invitations: {
     view: 'view-admin-invitations',
     title: 'Invitaciones',
-    roles: ['admin'],
+    roles: ['super_admin'],
     init: () => AdminInvitations.init(),
   },
   whitelist: {
