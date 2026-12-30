@@ -719,7 +719,7 @@
           </svg>
           <span>Alfred AI</span>
         </a>
-        <a href="http://localhost:8000/" class="nav-item" data-target="assistant" data-tooltip="Asistente (Ray)">
+        <a href="/asistente" class="nav-item" data-target="assistant" data-tooltip="Asistente (Ray)">
           <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
               d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z" />
@@ -1596,6 +1596,13 @@
               <div class="text-center text-gray-500 text-sm mt-10">La conversación aparecerá aquí...</div>
             </div>
           </div>
+        </section>
+
+        <!-- VISTA ASISTENTE (Ray) — VoiceCast Lab embebido, mantiene menú/sidebar -->
+        <section id="view-assistant" class="view-section hidden w-full">
+          <iframe id="assistant-frame" src="http://localhost:8000/" title="Asistente Ray — VoiceCast Lab"
+            allow="microphone; camera; autoplay; clipboard-read; clipboard-write; fullscreen"
+            allowfullscreen></iframe>
         </section>
 
         <!-- VISTA CLOSER — Centro de combate conversacional -->

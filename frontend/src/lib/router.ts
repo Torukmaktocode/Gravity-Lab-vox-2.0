@@ -139,7 +139,8 @@ export function createAppRouter(options: any = {}) {
   router.add('/reset-password', { view: 'view-landing', init: options.onResetPassword })
   router.add('/dashboard', { view: 'view-dashboard', init: options.onDashboard })
   router.add('/alfred-ai', { view: 'view-alfred', init: options.onAlfred })
-  router.add('/entrenador', { view: 'view-trainer', init: options.onTrainer })
+  router.add('/entrenador', { view: 'view-assistant' })
+  router.add('/asistente', { view: 'view-assistant' })
   router.add('/closer-elite', { view: 'view-closer', init: options.onCloser })
   router.add('/clients', { view: 'view-clients', init: options.onClients })
   router.add('/products', { view: 'view-products', init: options.onProducts })
@@ -172,7 +173,8 @@ export function createAppRouter(options: any = {}) {
   router.add('/lab/dashboard', { view: 'view-dashboard', init: options.onTestDashboard })
   router.add('/lab/app', { view: 'view-dashboard', init: options.onTestDashboard })
   router.add('/lab/alfred-ai', { view: 'view-alfred', init: options.onTestTrainer })
-  router.add('/lab/entrenador', { view: 'view-trainer', init: options.onTestTrainer })
+  router.add('/lab/entrenador', { view: 'view-assistant' })
+  router.add('/lab/asistente', { view: 'view-assistant' })
   router.add('/lab/closer-elite', { view: 'view-closer', init: options.onTestCloser })
   router.add('/lab/base-conocimiento', { view: 'view-knowledge', init: options.onTestKnowledge })
   router.add('/lab/shadow', { view: 'view-copilot', init: options.onTestCopilot })
@@ -188,7 +190,7 @@ export const SIDEBAR_MAP: Record<string, string> = {
   'dashboard': '/dashboard',
   'alfred': '/alfred-ai',
   'trainer': '/entrenador',
-  'assistant': 'http://localhost:8000/',
+  'assistant': '/asistente',
   'closer': '/closer-elite',
   'clients': '/clients',
   'products': '/products',
