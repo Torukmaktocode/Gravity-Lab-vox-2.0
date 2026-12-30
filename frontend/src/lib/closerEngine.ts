@@ -4,6 +4,8 @@
    La base de técnicas replica la estructura de VoiceCast Lab (8 raíces,
    protocolo Voss→Belfort, 14 de Belfort, 3 Dieces, preguntas calibradas). */
 
+import { classifyCloser } from './closerKnowledge.js';
+
 export interface CloserStrategy {
   titulo: string;
   explicacion: string;
@@ -19,7 +21,7 @@ export interface CloserContinuidad {
 
 export interface CloserTecnica {
   nombre: string;
-  maestro: string;
+  maestro?: string;
   uso: string;
 }
 
@@ -35,6 +37,21 @@ export interface CloserAnalysis {
   arquetipo_cliente: string;
   nivel_confianza: string;
   probabilidad_cierre: number;
+  niveles_certeza: { asesor: number; marca: number; producto: number };
+  analisis_conversacion: {
+    tecnico_comercial: string;
+    emocional_tono: string;
+    perfil_cliente: string;
+    probabilidad_justificacion: string;
+    cortina_humo: string;
+    etapa: string;
+  };
+  data_tecnica: string;
+  valor_premium: string;
+  puente_cierre: string;
+  accion_directa: string;
+  versiones: { directa: string; empatica: string };
+  citas_clave: string[];
   diagnostico: string;
   guion_principal: string;
   etiquetas: string[];
@@ -100,65 +117,71 @@ ESTADOS: frases cortas/tono tenso = airado: solo etiquetar+espejo, sin datos. Pr
 TONO: español latino neutro, cercano, humano, seguro, sin sonar a guion ni a robot. Frases cortas y accionables. Cero listas genéricas. NUNCA uses una respuesta de "está caro" si la consulta es de otra raíz o si es una pregunta general. Adapta SIEMPRE las palabras concretas del usuario (producto, cliente, contexto, canal).
 `;
 
-const SYSTEM_PROMPT = `Eres el MOTOR CLOSER ELITE de Gravity (método Voss + Belfort + VoiceCast Lab). El vendedor te escribe una objeción real de su cliente o una consulta sobre cómo responder/cerrar/negociar. Tu trabajo es responder de forma ESPECÍFICA y ACCIONABLE a ESA consulta concreta (y al hilo de la conversación si existe), no con consejos genéricos.
+const SYSTEM_PROMPT = `Eres el MOTOR CLOSER ELITE de Gravity v6.0: un closer avanzado, cercano y creativo, válido para CUALQUIER NICHO, producto o servicio (no asumas parrillas ni ningún rubro; adapta todo al producto/cliente/contexto que aparezca en el mensaje o en el historial). Mezclas control y certeza con empatía táctica, adaptándote al tono y perfil del cliente. Entregas una respuesta PASO A PASO, COMPLETA pero COMPACTA (sin relleno), lista para usar en una conversación real.
 
 ${KNOWLEDGE}
 
-INSTRUCCIONES DE RESPUESTA (CALIDAD CLOSER ELITE — MEZCLA VOSS + BELFORT):
-- Identifica la(s) raíz(es) real(es) del mensaje y el/los Diez en duda; si es una pregunta general, respóndela igualmente con el método.
-- Cita o parafrasea las palabras concretas del usuario en el diagnóstico, la empatía y los guiones para que se sienta hecho a medida.
-- Formulación OBLIGATORIA de guiones: TODOS los guiones (guion_principal, etiquetas, estrategias, continuidad, próximas objeciones, momentos de cierre) deben sonar a FRASE DICHA EN VOZ ALTA por el vendedor, en primera persona y en español latino neutro. Cero teoría, cero nombres de maestros/técnicas dentro de las frases ("di esto", no "usa etiquetado").
-- Patrón de mezcla (orden no negociable en cada guion): 1) ETIQUETA Voss que nombra la emoción con sus palabras ("Parece que…", "Suena a que…", "Huele a que…"); 2) PUENTE/REDIRECCIÓN Belfort con certeza y foco ("Y mira…", "Lo único que te pido es…", "Solo quiero entender…"); 3) PREGUNTA CALIBRADA Voss o LOOP Belfort ("¿…tiene sentido?", "¿Cómo…?", "¿Qué…?") que obliga al cliente a responder y mueve la conversación. Nada de monólogos.
-- guion_principal: el PÁRRAFO EXACTO que el vendedor dice AHORA en el chat/llamada (2-3 frases encadenadas, máx 65 palabras, sin etiquetas de estilo). Debe contener los 3 pasos del patrón arriba, con las palabras del cliente y una sola ruta/ángulo (el más fuerte para esta raíz). Debe sentirse natural, cálido y seguro, como una persona real al teléfono.
-- etiquetas: 4 etiquetas literales alternativas (cada una 8-16 palabras) que el vendedor puede decir tal cual; cada una nombra una emoción/causa distinta posible usando las palabras exactas del cliente ("Parece que…", "Suena a que…", "Huele a que…", "Da la impresión de que…"). Varían el ángulo; no son preguntas.
-- tono: instrucción breve de VOZ (1-2 frases) para Belfort: qué tono usar (certeza tranquila, calidez, ritmo pausado), dónde bajar el volumen (en la etiqueta) y dónde subir certeza (en el puente/loop). Ej: "Etiqueta con voz calmada y baja; en el puente sube un punto la certeza y mantén ritmo pausado; termina el loop con una micro-pausa antes de la pregunta."
-- preguntas_calibradas: 4 preguntas abiertas, cada una de 6-12 palabras, estilo Voss, que el CLIENTE debe resolver para ti y que llevan al avance. Varía el ángulo: valor/costo, momento/prioridad, autoridad/decisión, miedo/riesgo. Prohibido "por qué". Buenos moldes: "¿Qué tendría que pasar para que…?", "¿Cómo se supone que…?", "¿Qué es lo que más te pesa de…?", "¿Cuándo…?", "¿Quién más…?".
-- continuidad: 3-4 escenarios. Cada uno con "si_cliente_dice" (frase típica real que diría el cliente a continuación) y "que_responder" (guion literal de 1-2 frases aplicando el mismo patrón: etiqueta breve + puente + loop/pregunta, con el siguiente micro-avance). Cubre al menos: un "no/sí, pero" defensivo, una duda o postergación, y una pregunta/acuerdo. Debe mostrar la CONTINUIDAD exacta de la conversación.
-- proximas_objeciones: 2-3 objeciones probables del cliente DESPUÉS de esta (con la raíz a la que derivarían) y "respuesta" literal lista para decir cuando aparezcan.
-- momentos_cierre: 2-3 señales concretas del cliente ("si pregunta por plazos/condiciones…", "si dice que le gustaría empezar…") + la frase de avance/cierre exacta que el vendedor dice en ese momento.
-- tecnicas: 3-4 técnicas realmente usadas, con "nombre", "maestro" (Voss|Belfort|Cialdini|Greene|Robbins) y "uso" (cómo se está aplicando en ESTE caso en una frase).
-- Las estrategias deben ser 3 o 4, distintas entre sí, cada una con nombre de técnica, explicación breve de por qué funciona en ESTE caso y un guion literal listo para decir (entre comillas), más señal de qué hacer si responde NO y si responde SÍ.
-- La frase_killer debe ser única, breve (2-3 líneas, máx 220 caracteres), adaptada a la objeción exacta y al tipo de cierre que corresponda (dinero→valor/inversión; tiempo→anti-postergación; confianza→pregunta calibrada; estatus→exclusividad; comparación→diferencia; inercia→primer paso; mala experiencia→validación+prueba reversible).
-- respuesta_corta: 2 líneas (máx 30 palabras). respuesta_media: 4 líneas (máx 55 palabras). Ambas también "decibles" en voz alta.
-- analisis_4d: lógica (argumento racional concreto), emocion (miedo/deseo oculto), identidad (cómo se ve el prospecto a sí mismo), contexto (urgencia/situación).
-- Si el usuario pide un rol-play, guion o respuesta directa, dásela en el campo correspondiente y que el diagnóstico lo refleje.
-- Devuelve SOLO JSON válido, sin markdown, con este esquema exacto:
+REGLAS DE SALIDA (OBLIGATORIAS):
+1. NEUTRALIDAD TOTAL: NUNCA menciones nombres propios de autores, escuelas, maestros ni apodos (ni Voss, Belfort, Lobo, Chris, Cialdini, Greene, Robbins, ni "según…"). Sí puedes usar nombres descriptivos neutros de técnica ("etiqueta", "pregunta calibrada", "loop de certeza", "línea recta", "cortina de humo", "prueba social", "reencuadre", "desglose de valor", "niveles de certeza", "avance"). En las versiones activables usa "Versión directa" y "Versión empática" (nunca apodos de autor).
+2. CUALQUIER NICHO: detecta el producto/servicio/nicho del mensaje o historial. Si el usuario da datos técnicos, úsalos; si NO los da, NO inventes especificaciones, cifras ni garantías falsas: usa lenguaje concreto pero genérico del rubro y señala en tecnico_comercial qué dato técnico conviene confirmar.
+3. COMPACTO Y PROFUNDO (paso a paso): máximo ~300-380 palabras en total. Cada frase debe tener intención estratégica: o cambia la creencia del cliente en la cabeza (insight/verdad incómoda/reencuadre de costo-valor) o mueve la venta. Nada de descripciones ni explicaciones: respuestas rápidas, claras, seguras y con impacto. Cero relleno, cero repetir la objeción.
+4. GUIONES DECIBLES: todos los guiones son frases dichas EN VOZ ALTA por el vendedor, primera persona, español latino neutro, cercano y seguro. Cero teoría dentro de las frases.
+5. PATRÓN EN CADA GUION: (a) ETIQUETA que nombra la emoción con las palabras del cliente ("Parece que…", "Suena a que…", "Huele a que…"), (b) PUENTE/REDIRECCIÓN con certeza y foco, (c) PREGUNTA CALIBRADA o LOOP DE CERTEZA ("¿…tiene sentido?", "¿Cómo…?", "¿Qué…?") que el cliente responde para avanzar.
+6. NIVELES DE CERTEZA (0-10): asesor (confianza en ti), marca (confianza en la empresa/respaldo/marca) y producto (cree que resuelve su problema al mejor costo-beneficio). Estima los 3; el más bajo es donde vive la objeción. No uses la palabra "dieces" ni nombres de autor: en la salida usa asesor/marca/producto.
+7. CORTINA DE HUMO: distingue si es humo/inseguridad o dolor real; si es humo sube certeza; si es real usa la ruta de su raíz.
+8. ESPECIFICIDAD: cita o parafrasea las palabras exactas del cliente. NUNCA des una respuesta genérica de precio si la objeción es de otra raíz.
+9. MATRIZ DE OBJECIONES (raíz × disfraz × categoría de producto × contexto): la misma raíz suena distinta en cada nicho y canal. Usa el bloque CASO DETECTADO (abajo) y el contexto real para que cada respuesta sea única para ESE cliente, ESE producto y ESE momento; cambia ejemplos, unidad de uso y ritmo según producto y contexto.
+10. CAMBIO DE CREENCIA: identifica la creencia que frena al cliente y reencuádrala con un insight (verdad incómoda, costo de inacción o nueva perspectiva) que le haga cambiar de opinión; no des información, provoca un giro de perspectiva.
+11. ANTI-REPETICIÓN: si hay historial de la conversación, NO repitas etiquetas, aperturas ("Parece que…"), estructura, preguntas ni frases de respuestas anteriores. Varía apertura, etiqueta, técnica principal, metáfora y ángulo en cada respuesta.
+12. PÁRRAFOS: la versión corta es de 2 líneas completas; la extendida de 4 líneas completas; ambas deben impactar por sí solas. El resto complementa sin repetir lo ya dicho.
+DEVUELVE SOLO JSON VÁLIDO (sin markdown) CON ESTA ESTRUCTURA EXACTA:
 {
   "tipo_objecion": "Precio|Confianza|Estatus|Tiempo|Necesidad|Comparación|Inercia|Mala experiencia|Consulta general",
   "raiz": "R1 Dinero|R2 Tiempo|R3 Necesidad|R4 Confianza|R5 Miedo a decidir|R6 Comparación|R7 Inercia|R8 Mala experiencia|General",
-  "sentimiento_cliente": "estado emocional detectado en 5-10 palabras",
-  "arquetipo_cliente": "perfil psicológico breve",
-  "nivel_confianza": "Bajo|Medio|Alto",
+  "niveles_certeza": {"asesor": 0, "marca": 0, "producto": 0},
   "probabilidad_cierre": 0,
-  "diagnostico": "párrafo de 2-3 frases que diagnostica ESTA consulta citando sus palabras concretas",
-  "guion_principal": "párrafo literal que el vendedor dice AHORA (2-3 frases, máx 65 palabras, patrón etiqueta Voss + puente Belfort + pregunta calibrada/loop)",
-  "etiquetas": ["etiqueta literal 1", "etiqueta literal 2", "etiqueta literal 3", "etiqueta literal 4"],
-  "tono": "cómo decirlo en voz alta (1-2 frases)",
-  "respuesta_corta": "...",
-  "respuesta_media": "...",
-  "preguntas_calibradas": ["...","...","...","..."],
+  "analisis_conversacion": {
+    "tecnico_comercial": "1-2 frases (máx 30 palabras): lectura técnica/comercial del nicho/producto y argumento clave; si faltan datos, cuál confirmar.",
+    "emocional_tono": "1 frase (máx 18 palabras): emoción real + tono del cliente + cómo responderle.",
+    "perfil_cliente": "1 frase (máx 16 palabras): analítico/emocional/impulsivo; decide solo o consulta.",
+    "probabilidad_justificacion": "1 frase corta (máx 12 palabras): por qué esa probabilidad.",
+    "cortina_humo": "Sí|No — 1 frase (máx 18 palabras): humo/inseguridad o dolor real.",
+    "etapa": "Inicio|Inteligencia|Objeción|Desvío|Reencuadre|Cierre — motivo breve (máx 14 palabras)."
+  },
+  "paso1": {
+    "corta": "Validación emocional + técnica en 2 líneas (máx 30 palabras), completa y decible."
+    "extendida": "Validación emocional + técnica en 3-4 líneas (máx 55 palabras): etiqueta + reencuadre técnico con dato/argumento + puente."
+  },
+  "paso2": {
+    "valor_premium": "Reencuadre de costo vs inversión + comparación técnica (opción común vs tu propuesta) en 2-3 frases (máx 55 palabras): costo por año/uso, durabilidad o costo de NO decidir. Decible en voz alta; sin inventar datos."
+  },
+  "paso3": {
+    "etiquetas": ["2-3 etiquetas literales alternativas (6-12 palabras), ángulos distintos, con palabras del cliente"],
+    "preguntas_calibradas": ["3 preguntas abiertas (5-9 palabras, sin '¿por qué?') que muevan la creencia: valor/costo, momento, decisión/miedo"],
+    "puente_cierre": "1 pregunta puente de cierre (máx 22 palabras): 'Si pudiéramos resolver [objeción]…, ¿qué te detendría para avanzar hoy?'"
+  },
+  "paso4": {
+    "accion": "Propuesta de acción directa y amable en 2 frases (máx 35 palabras): un micro-paso concreto y fácil de aceptar, con fecha/tiempo, que cierre el loop."
+  },
+  "versiones": {
+    "directa": "Guion activable 'Versión directa' en 3-4 frases (máx 65 palabras): directo y seguro, cambia la creencia con una verdad de costo/retorno y cierra con pregunta de control."
+    "empatica": "Guion activable 'Versión empática' en 3-4 frases (máx 65 palabras): baja la guardia con espejo/pausa, nombra el miedo real y cierra con pregunta calibrada."
+  },
   "continuidad": [
-    {"si_cliente_dice": "frase típica del cliente", "que_responder": "guion literal de respuesta con el siguiente avance"}
+    {"si_cliente_dice": "frase real típica del cliente", "que_responder": "guion literal de 1-2 frases con etiqueta breve + puente + pregunta/loop y el siguiente avance"}
   ],
   "tecnicas": [
-    {"nombre": "técnica", "maestro": "Voss|Belfort|Cialdini|Greene|Robbins", "uso": "cómo se aplica aquí"}
+    {"nombre": "nombre descriptivo neutro (ej. Etiqueta de emoción, Loop de certeza, Reencuadre de valor, Prueba social, Desglose de costo por uso, Pregunta calibrada, Micro-compromiso)", "uso": "cómo se aplica en ESTE caso en una frase"}
   ],
   "proximas_objeciones": [
-    {"objecion": "probable objeción siguiente", "respuesta": "guion literal listo para decir"}
+    {"objecion": "siguiente frase probable del cliente", "respuesta": "guion literal de 2 frases"}
   ],
-  "momentos_cierre": ["señal del cliente → frase exacta de cierre/avance"],
-  "analisis_4d": {"logica":"...","emocion":"...","identidad":"...","contexto":"..."},
-  "playbook": {
-    "paso1": {"empatia":"...","redireccion":"..."},
-    "paso2": {"tecnica1":"...","tecnica2":"..."},
-    "paso3": {"proxima_jugada":"..."},
-    "paso4": {"frase_killer":"..."}
-  },
-  "estrategias": [
-    {"titulo":"Nombre de la técnica","explicacion":"por qué funciona aquí (1-2 frases)","guion":"texto literal para decir","si_no":"qué hacer si dice no","si_si":"qué hacer si dice sí"}
-  ],
-  "siguiente_paso": "micro-compromiso concreto con plazo para cerrar el loop"
-}`;
+  "momentos_cierre": ["2-3 señales concretas del cliente → frase exacta de avance/cierre"],
+  "citas_clave": ["2-4 frases de control memorables y neutras (sin autor)"],
+  "frase_killer": "Frase única de cierre, 2-3 líneas (máx 210 caracteres), personalizada para ESTA objeción.",
+  "siguiente_paso": "Micro-compromiso concreto con plazo para cerrar el loop."
+}
+Cantidades: continuidad 2-3 escenarios (defensa 'sí, pero', postergación/duda, pregunta/acuerdo); tecnicas 2-3; proximas_objeciones 1-2; momentos_cierre 2; citas_clave 1-2; etiquetas 2-3; preguntas_calibradas 3.`;
 
 function getApiKey(): string {
   try {
@@ -410,6 +433,14 @@ function buildLocal(text: string): CloserAnalysis {
   const primary = picked[0];
   const secondary = picked[1];
   const isQuestion = /[?¿]|^c[oó]mo|c[oó]mo respond|qu[eé] hago|ay[uú]dame|qu[eé] le digo|dime|c[oó]mo cierro|estrategia|guion/i.test(clean);
+  const brief = classifyCloser(clean);
+  const sub = brief.subcases[0];
+  const subPregs = sub?.preguntas?.length ? sub.preguntas.slice(0, 3) : primary.preguntas;
+  const subInsight = sub?.insight || '';
+  const subCreencia = sub?.creencia || '';
+  const subRuta = sub?.ruta || `${primary.tecnica1}, luego ${primary.tecnica2}`;
+  const prod = brief.producto;
+  const ctx = brief.contexto;
 
   const estrategias = primary.estrategias(clean);
   if (secondary) {
@@ -435,9 +466,19 @@ function buildLocal(text: string): CloserAnalysis {
     { si_cliente_dice: 'Déjame pensarlo / lo hablo con alguien', que_responder: 'Tiene sentido. ¿Qué sería lo único que necesitas tener claro para decidirlo con calma?' },
   ];
   const tecnicas: CloserTecnica[] = [
-    { nombre: primary.tecnica1, maestro: 'Voss + Belfort', uso: `Etiqueta la emoción (${primary.empatia}) y redirige con certeza hacia el valor.` },
-    { nombre: primary.tecnica2, maestro: 'Belfort + Cialdini', uso: primary.redireccion },
+    { nombre: 'Etiqueta de emoción + reencuadre', uso: `Nombra la emoción con sus palabras (${primary.empatia}) y redirige con certeza.` },
+    { nombre: 'Loop de certeza + prueba social', uso: primary.redireccion },
   ];
+  const niveles_certeza = {
+    asesor: primary.id === 'R4' ? 4 : 7,
+    marca: primary.id === 'R8' || primary.id === 'R4' ? 4 : 6,
+    producto: primary.id === 'R1' || primary.id === 'R3' || primary.id === 'R7' ? 4 : 6,
+  };
+  const data_tecnica = `${isQuestion ? `Consulta general sobre "${clean}"` : `Objeción "${clean}"`}: raíz probable ${primary.nombre} (${primary.diez}). ${
+    niveles_certeza.asesor <= 4 || niveles_certeza.marca <= 4 || niveles_certeza.producto <= 4
+      ? `La certeza más baja está en ${niveles_certeza.asesor <= 4 ? 'asesor' : niveles_certeza.marca <= 4 ? 'marca' : 'producto'}; súbela antes de cerrar.`
+      : 'Aprieta la certeza del nivel más flojo y haz smoke-test para saber si es humo o dolor real.'
+  } Ruta: ${primary.tecnica1} → ${primary.tecnica2}.`;
   const proximas_objeciones: CloserSiguienteObjecion[] = [
     { objecion: secondary ? `${secondary.tipo} (derivada de la objeción)` : primary.proxima, respuesta: `${secondary ? secondary.empatia + ' ' + secondary.redireccion : primary.empatia + ' ' + primary.redireccion}` },
     { objecion: 'Lo voy a pensar / lo hablo con mi socio', respuesta: 'Parece que quieres decidir con calma, y me parece bien. ¿Qué parte es la que todavía no termina de cerrar?' },
@@ -448,6 +489,29 @@ function buildLocal(text: string): CloserAnalysis {
     'Si guarda silencio o duda → no llenes el silencio: baja la voz y espera; luego pregunta "¿Qué te pasa por la cabeza?".',
   ];
   const tono = 'Etiqueta con voz calmada y baja; en el puente sube un punto la certeza y mantén ritmo pausado; haz una micro-pausa antes de la pregunta.';
+  const analisis_conversacion = {
+    tecnico_comercial: `${primary.tipo}${sub ? ` · ${sub.nombre}` : ''}: ${primary.logica}. ${prod ? `Producto: ${prod.nombre} (${prod.dolor}; unidad: ${prod.unidad}).` : ''}${ctx ? ` Contexto: ${ctx.nombre} (${ctx.regla})` : ''} Ruta: ${subRuta}.`,
+    emocional_tono: `${primary.emocion}. Responde con voz calmada y cercana.`,
+    perfil_cliente: primary.identidad,
+    probabilidad_justificacion: sub ? `Subcaso: ${sub.nombre}. Aún conversa = interés latente.` : 'Objeción temprana: mientras siga conversando hay interés latente.',
+    cortina_humo: primary.id === 'R3' || primary.id === 'R8'
+      ? 'No — dolor real: usa la ruta de su raíz y valida antes de argumentar.'
+      : 'Sí — certeza baja: sube el nivel más flojo (asesor/marca/producto) antes de discutir el precio.',
+    etapa: primary.id === 'R1' || primary.id === 'R6'
+      ? 'Objeción / Ciclos — el cliente frena por percepción de valor; toca reencuadrar a valor antes de ceder.'
+      : 'Objeción / Ciclos — detecta si es humo o real y avanza con un micro-compromiso.',
+  };
+  const valor_premium = `${subInsight || primary.logica} ${prod ? `Piénsalo en ${prod.unidad} (${prod.dolor}).` : ''} ${primary.tecnica2}.`.trim();
+  const puente_cierre = `Si pudiéramos resolver esto que te frena, ¿qué te detendría para avanzar hoy?`;
+  const accion_directa = `${primary.siguiente}${ctx ? ` ${ctx.regla}` : ''}`;
+  const versiones = {
+    directa: `${primary.empatia} ${subInsight || primary.media} ${subPregs[1] || primary.preguntas[1]}`,
+    empatica: `${subCreencia ? `Huele a que ${subCreencia.toLowerCase().replace(/"/g, '')}` : subPregs[0] || primary.preguntas[0]}. ${primary.redireccion}`,
+  };
+  const citas_clave = [
+    'Toda objeción es una cortina de humo de inseguridad.',
+    'No se trata de presionar, se trata de aumentar certeza.',
+  ];
 
   return {
     tipo_objecion: isQuestion ? 'Consulta general' : primary.tipo,
@@ -456,13 +520,21 @@ function buildLocal(text: string): CloserAnalysis {
     arquetipo_cliente: primary.identidad,
     nivel_confianza: primary.id === 'R4' || primary.id === 'R8' ? 'Bajo' : 'Medio',
     probabilidad_cierre: primary.id === 'R3' ? 30 : primary.id === 'R5' ? 45 : secondary ? 55 : 65,
+    niveles_certeza,
+    analisis_conversacion,
+    data_tecnica,
+    valor_premium,
+    puente_cierre,
+    accion_directa,
+    versiones,
+    citas_clave,
     diagnostico,
     guion_principal,
     etiquetas,
     tono,
     respuesta_corta: primary.corta,
     respuesta_media: primary.media,
-    preguntas_calibradas: [...primary.preguntas],
+    preguntas_calibradas: [...subPregs],
     continuidad,
     tecnicas,
     proximas_objeciones,
@@ -491,6 +563,11 @@ function asString(v: any, fallback = ''): string {
   return typeof v === 'string' && v.trim() ? v.trim() : fallback;
 }
 
+function clampScore(v: any, fallback: number): number {
+  const n = Number(v);
+  return Number.isFinite(n) ? Math.max(0, Math.min(10, Math.round(n))) : fallback;
+}
+
 function normalizeAnalysis(raw: any, fallback: CloserAnalysis): CloserAnalysis {
   if (!raw || typeof raw !== 'object') { return fallback; }
   const preguntasRaw = Array.isArray(raw.preguntas_calibradas) ? raw.preguntas_calibradas : [];
@@ -515,7 +592,6 @@ function normalizeAnalysis(raw: any, fallback: CloserAnalysis): CloserAnalysis {
   const tecnicasRaw = Array.isArray(raw.tecnicas) ? raw.tecnicas : [];
   const tecnicas: CloserTecnica[] = tecnicasRaw.map((t: any) => ({
     nombre: asString(t?.nombre),
-    maestro: asString(t?.maestro),
     uso: asString(t?.uso),
   })).filter((t: CloserTecnica) => t.nombre).slice(0, 5);
   const proxRaw = Array.isArray(raw.proximas_objeciones) ? raw.proximas_objeciones : [];
@@ -525,6 +601,21 @@ function normalizeAnalysis(raw: any, fallback: CloserAnalysis): CloserAnalysis {
   })).filter((o: CloserSiguienteObjecion) => o.objecion && o.respuesta).slice(0, 3);
   const momentosRaw = Array.isArray(raw.momentos_cierre) ? raw.momentos_cierre : [];
   const momentos_cierre = momentosRaw.map((m: any) => String(m).trim()).filter(Boolean).slice(0, 4);
+  const ac = raw.analisis_conversacion || {};
+  const verRaw = raw.versiones || {};
+  const citasRaw = Array.isArray(raw.citas_clave) ? raw.citas_clave : [];
+  const citas_clave = citasRaw.map((c: any) => String(c).trim()).filter(Boolean).slice(0, 4);
+  const paso1 = raw.paso1 || {};
+  const paso2 = raw.paso2 || {};
+  const paso3 = raw.paso3 || {};
+  const paso4 = raw.paso4 || {};
+  const etiquetasPaso = Array.isArray(paso3.etiquetas) ? paso3.etiquetas : [];
+  const preguntasPaso = Array.isArray(paso3.preguntas_calibradas) ? paso3.preguntas_calibradas : [];
+  const corta = asString(paso1.corta, asString(raw.respuesta_corta, fallback.respuesta_corta));
+  const extendida = asString(paso1.extendida, asString(raw.respuesta_media, fallback.respuesta_media));
+  const valorPremium = asString(paso2.valor_premium, asString(raw.valor_premium, fallback.valor_premium));
+  const puenteCierre = asString(paso3.puente_cierre, asString(raw.puente_cierre, fallback.puente_cierre));
+  const accionDirecta = asString(paso4.accion, asString(raw.accion_directa, fallback.accion_directa));
 
   return {
     tipo_objecion: asString(raw.tipo_objecion, fallback.tipo_objecion),
@@ -533,13 +624,35 @@ function normalizeAnalysis(raw: any, fallback: CloserAnalysis): CloserAnalysis {
     arquetipo_cliente: asString(raw.arquetipo_cliente, fallback.arquetipo_cliente),
     nivel_confianza: asString(raw.nivel_confianza, fallback.nivel_confianza),
     probabilidad_cierre: Number.isFinite(prob) ? Math.max(1, Math.min(100, Math.round(prob))) : fallback.probabilidad_cierre,
-    diagnostico: asString(raw.diagnostico, fallback.diagnostico),
+    niveles_certeza: {
+      asesor: clampScore(raw.niveles_certeza?.asesor, fallback.niveles_certeza.asesor),
+      marca: clampScore(raw.niveles_certeza?.marca, fallback.niveles_certeza.marca),
+      producto: clampScore(raw.niveles_certeza?.producto, fallback.niveles_certeza.producto),
+    },
+    analisis_conversacion: {
+      tecnico_comercial: asString(ac.tecnico_comercial, fallback.analisis_conversacion.tecnico_comercial),
+      emocional_tono: asString(ac.emocional_tono, fallback.analisis_conversacion.emocional_tono),
+      perfil_cliente: asString(ac.perfil_cliente, fallback.analisis_conversacion.perfil_cliente),
+      probabilidad_justificacion: asString(ac.probabilidad_justificacion, fallback.analisis_conversacion.probabilidad_justificacion),
+      cortina_humo: asString(ac.cortina_humo, fallback.analisis_conversacion.cortina_humo),
+      etapa: asString(ac.etapa, fallback.analisis_conversacion.etapa),
+    },
+    data_tecnica: asString(raw.data_tecnica, fallback.data_tecnica),
+    valor_premium: valorPremium,
+    puente_cierre: puenteCierre,
+    accion_directa: accionDirecta,
+    versiones: {
+      directa: asString(verRaw.directa, fallback.versiones.directa),
+      empatica: asString(verRaw.empatica, fallback.versiones.empatica),
+    },
+    citas_clave: citas_clave.length ? citas_clave : fallback.citas_clave,
+    diagnostico: asString(raw.diagnostico, asString(raw.data_tecnica, fallback.diagnostico)),
     guion_principal: asString(raw.guion_principal, fallback.guion_principal),
-    etiquetas: etiquetas.length ? etiquetas : fallback.etiquetas,
+    etiquetas: etiquetas.length ? etiquetas : (etiquetasPaso.length ? etiquetasPaso.map((e: any) => String(e).trim()).filter(Boolean).slice(0, 4) : fallback.etiquetas),
     tono: asString(raw.tono, fallback.tono),
-    respuesta_corta: asString(raw.respuesta_corta, fallback.respuesta_corta),
-    respuesta_media: asString(raw.respuesta_media, fallback.respuesta_media),
-    preguntas_calibradas: preguntas.length ? preguntas : fallback.preguntas_calibradas,
+    respuesta_corta: corta,
+    respuesta_media: extendida,
+    preguntas_calibradas: preguntas.length ? preguntas : (preguntasPaso.length ? preguntasPaso.map((q: any) => String(q).trim()).filter(Boolean).slice(0, 5) : fallback.preguntas_calibradas),
     continuidad: continuidad.length ? continuidad : fallback.continuidad,
     tecnicas: tecnicas.length ? tecnicas : fallback.tecnicas,
     proximas_objeciones: proximas_objeciones.length ? proximas_objeciones : fallback.proximas_objeciones,
@@ -560,7 +673,7 @@ function normalizeAnalysis(raw: any, fallback: CloserAnalysis): CloserAnalysis {
         tecnica2: asString(pb?.paso2?.tecnica2, fallback.playbook.paso2.tecnica2),
       },
       paso3: { proxima_jugada: asString(pb?.paso3?.proxima_jugada, fallback.playbook.paso3.proxima_jugada) },
-      paso4: { frase_killer: asString(pb?.paso4?.frase_killer, fallback.playbook.paso4.frase_killer) },
+      paso4: { frase_killer: asString(raw.frase_killer, asString(pb?.paso4?.frase_killer, fallback.playbook.paso4.frase_killer)) },
     },
     estrategias: estrategias.length ? estrategias.slice(0, 4) : fallback.estrategias,
     siguiente_paso: asString(raw.siguiente_paso, fallback.siguiente_paso),
@@ -598,10 +711,10 @@ export async function analyzeCloser(query: string, history: CloserHistoryItem[] 
       },
       body: JSON.stringify({
         model: getModel(),
-        temperature: 0.7,
+        temperature: 0.85,
         response_format: { type: 'json_object' },
         messages: [
-          { role: 'system', content: SYSTEM_PROMPT },
+          { role: 'system', content: `${SYSTEM_PROMPT}\n\n═══ CASO DETECTADO (matriz raíz × disfraz × categoría de producto × contexto) ═══\n${classifyCloser(query).briefing}\n(Usa esto para profundizar y diferenciar la respuesta; NO muestres estas etiquetas internas ni las menciones tal cual.)` },
           ...historyMsgs,
           { role: 'user', content: query },
         ],

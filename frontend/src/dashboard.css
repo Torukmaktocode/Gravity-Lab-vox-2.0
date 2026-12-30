@@ -2209,6 +2209,10 @@ input[type="date"] {
 }
 
 /* ── Asistente (Ray) — VoiceCast Lab embebido a pantalla completa dentro del shell ── */
+/* Igual que en Closer: la barra superior no aparece; el asistente ocupa todo el alto. */
+body:has(#view-assistant:not(.hidden)) .topbar {
+  display: none !important;
+}
 .content-area:has(#view-assistant:not(.hidden)) {
   padding: 0 !important;
   overflow: hidden !important;
@@ -2216,7 +2220,7 @@ input[type="date"] {
 .content-area:has(#view-assistant:not(.hidden)) #view-assistant {
   width: 100% !important;
   margin: 0 !important;
-  height: calc(100vh - var(--topbar-height, 64px));
+  height: 100vh;
   min-height: 0;
   overflow: hidden;
 }
@@ -2229,7 +2233,7 @@ input[type="date"] {
 }
 @media (max-width: 768px) {
   .content-area:has(#view-assistant:not(.hidden)) #view-assistant {
-    height: calc(100dvh - var(--topbar-height, 64px));
+    height: 100dvh;
   }
 }
 

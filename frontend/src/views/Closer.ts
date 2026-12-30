@@ -291,7 +291,7 @@ export function init() {
       closerHistory.push({ role: 'user', content: text });
       closerHistory.push({
         role: 'assistant',
-        content: `${data.diagnostico} Respuesta sugerida: ${data.respuesta_media} Frase killer: ${data.playbook.paso4.frase_killer}`,
+        content: `${data.data_tecnica} Dilo así: ${data.guion_principal} Respuesta sugerida: ${data.respuesta_media} Cierre: ${data.siguiente_paso}`,
       });
       if (closerHistory.length > 12) { closerHistory.splice(0, closerHistory.length - 12); }
 
@@ -314,89 +314,96 @@ export function init() {
 }
 
 function renderPlaybook(data: any): string {
+  const ac = data.analisis_conversacion || {};
+  const cert = data.niveles_certeza || {};
   const corta = data.respuesta_corta || '';
   const media = data.respuesta_media || '';
-  const diagnostico = data.diagnostico || '';
-  const guionPrincipal = data.guion_principal || '';
-  const tono = data.tono || '';
+  const valorPremium = data.valor_premium || '';
+  const puenteCierre = data.puente_cierre || '';
+  const accionDirecta = data.accion_directa || '';
+  const versiones = data.versiones || {};
   const etiquetas: string[] = Array.isArray(data.etiquetas) ? data.etiquetas : [];
   const preguntas: string[] = Array.isArray(data.preguntas_calibradas) ? data.preguntas_calibradas : [];
   const continuidad: any[] = Array.isArray(data.continuidad) ? data.continuidad : [];
   const tecnicas: any[] = Array.isArray(data.tecnicas) ? data.tecnicas : [];
   const proximas: any[] = Array.isArray(data.proximas_objeciones) ? data.proximas_objeciones : [];
   const momentos: string[] = Array.isArray(data.momentos_cierre) ? data.momentos_cierre : [];
-  const pb = data.playbook || {};
-  const killer = pb?.paso4?.frase_killer || '';
+  const citas: string[] = Array.isArray(data.citas_clave) ? data.citas_clave : [];
+  const killer = data.frase_killer || data.playbook?.paso4?.frase_killer || '';
+
   const meta = [
     data.tipo_objecion ? `Tipo: ${data.tipo_objecion}` : '',
     data.raiz ? `Raíz: ${data.raiz}` : '',
-    data.sentimiento_cliente ? `Emoción: ${data.sentimiento_cliente}` : '',
-    data.probabilidad_cierre ? `Cierre estimado: ${data.probabilidad_cierre}%` : '',
+    cert.asesor !== undefined ? `Certeza: asesor ${cert.asesor}/10 · marca ${cert.marca}/10 · producto ${cert.producto}/10` : '',
   ].filter(Boolean);
 
-  let estrategias: any[] = Array.isArray(data.estrategias) ? data.estrategias : [];
-  if (!estrategias.length) {
-    estrategias = [
-      pb?.paso1 ? { titulo: 'Etiquetar y redirigir (Voss)', explicacion: 'Desactiva la emoción antes de argumentar.', guion: `${pb.paso1.empatia || ''} ${pb.paso1.redireccion || ''}`.trim() } : null,
-      pb?.paso2 ? { titulo: pb.paso2.tecnica1 || 'Técnica de influencia', explicacion: pb.paso2.tecnica2 || 'Sube la certeza en el Diez que falta.', guion: '' } : null,
-      pb?.paso3 ? { titulo: 'Siguiente jugada', explicacion: pb.paso3.proxima_jugada || '', guion: '' } : null,
-    ].filter(Boolean);
-  }
+  const analisisItems: { label: string; text: string }[] = [
+    { label: 'Técnico / Comercial', text: ac.tecnico_comercial || '' },
+    { label: 'Emocional / Tono', text: ac.emocional_tono || '' },
+    { label: 'Perfil del cliente', text: ac.perfil_cliente || '' },
+    { label: 'Probabilidad de cierre', text: `${data.probabilidad_cierre || 0}%${ac.probabilidad_justificacion ? ` — ${ac.probabilidad_justificacion}` : ''}` },
+    { label: 'Cortina de humo', text: ac.cortina_humo || '' },
+    { label: 'Etapa', text: ac.etapa || '' },
+  ].filter((x) => x.text);
 
   return `
     <div class="closer-analysis closer-conversation">
 
       ${meta.length ? `<div class="closer-meta text-[10px] uppercase tracking-widest text-gray-500 font-mono mb-3">${meta.map((m: string) => md(m)).join(' · ')}</div>` : ''}
 
-      <p class="closer-conv-p">${md(diagnostico)}</p>
-
-      ${guionPrincipal ? `
+      ${analisisItems.length ? `
       <div class="closer-playbook-title">
-        <span class="closer-playbook-mark">DILO ASÍ</span>
-        <span class="closer-playbook-name">GUION PRINCIPAL</span>
+        <span class="closer-playbook-mark">1 · ANÁLISIS DE LA</span>
+        <span class="closer-playbook-name">CONVERSACIÓN</span>
       </div>
-      <blockquote class="closer-script closer-script-killer"><span class="closer-script-label">Tú dices ahora</span><p>"${md(guionPrincipal)}"</p></blockquote>
-      ${tono ? `<p class="closer-strategy-text closer-calibrated-hint">Tono: ${md(tono)}</p>` : ''}` : ''}
+      <ul class="closer-calibrated">
+        ${analisisItems.map((a, i) => `<li class="closer-calibrated-item"><span class="closer-calibrated-num">${i + 1}</span><span><strong>${md(a.label)}:</strong> ${md(a.text)}</span></li>`).join('')}
+      </ul>` : ''}
 
-      ${etiquetas.length ? `
       <div class="closer-divider"></div>
       <div class="closer-playbook-title">
-        <span class="closer-playbook-mark">ETIQUETAS</span>
-        <span class="closer-playbook-name">VOSS</span>
+        <span class="closer-playbook-mark">2 · ESTRATEGIA</span>
+        <span class="closer-playbook-name">DE CIERRE</span>
       </div>
-      <p class="closer-strategy-text closer-calibrated-hint">Nombra la emoción con sus palabras antes de argumentar. Elige una y dila tal cual, con voz calmada.</p>
+
+      ${(corta || media) ? `
+      <h4 class="closer-strategy-title">Paso 1 · Validación emocional + técnica</h4>
+      ${corta ? `<blockquote class="closer-script"><span class="closer-script-label">Versión corta · 2 líneas</span><p>"${md(corta)}"</p></blockquote>` : ''}
+      ${media ? `<blockquote class="closer-script"><span class="closer-script-label">Versión extendida · 4 líneas</span><p>"${md(media)}"</p></blockquote>` : ''}` : ''}
+
+      ${valorPremium ? `
+      <div class="closer-strategy-sep"></div>
+      <h4 class="closer-strategy-title">Paso 2 · Valor premium + comparación técnica</h4>
+      <p class="closer-conv-p">${md(valorPremium)}</p>` : ''}
+
+      ${(etiquetas.length || preguntas.length || puenteCierre) ? `
+      <div class="closer-strategy-sep"></div>
+      <h4 class="closer-strategy-title">Paso 3 · Etiqueta + preguntas calibradas</h4>
+      ${etiquetas.length ? `
+      <p class="closer-strategy-text closer-calibrated-hint">Etiquetas para decir (elige una, voz calmada):</p>
       <ul class="closer-calibrated">
         ${etiquetas.map((e, i) => `<li class="closer-calibrated-item"><span class="closer-calibrated-num">L${i + 1}</span><span>"${md(e)}"</span></li>`).join('')}
       </ul>` : ''}
+      ${preguntas.length ? `
+      <p class="closer-strategy-text closer-calibrated-hint">Preguntas calibradas (de a una, con micro-pausa):</p>
+      <ul class="closer-calibrated">
+        ${preguntas.map((q, i) => `<li class="closer-calibrated-item"><span class="closer-calibrated-num">Q${i + 1}</span><span>${md(q)}</span></li>`).join('')}
+      </ul>` : ''}
+      ${puenteCierre ? `<blockquote class="closer-script closer-script-killer"><span class="closer-script-label">Puente de cierre</span><p>"${md(puenteCierre)}"</p></blockquote>` : ''}` : ''}
 
-      <div class="closer-version closer-version-short">
-        <span class="closer-version-tag">Respuesta rápida · 2 líneas</span>
-        <p class="closer-version-text">${md(corta)}</p>
-      </div>
+      ${accionDirecta ? `
+      <div class="closer-strategy-sep"></div>
+      <h4 class="closer-strategy-title">Paso 4 · Propuesta de acción directa y amable</h4>
+      <blockquote class="closer-script"><span class="closer-script-label">Tú</span><p>"${md(accionDirecta)}"</p></blockquote>` : ''}
 
-      <div class="closer-version closer-version-full">
-        <span class="closer-version-tag">Respuesta profesional · 4 líneas</span>
-        <p class="closer-version-text">${md(media)}</p>
-      </div>
-
-      ${estrategias.length ? `
+      ${(versiones.directa || versiones.empatica) ? `
       <div class="closer-divider"></div>
-
       <div class="closer-playbook-title">
-        <span class="closer-playbook-mark">ESTRATEGIAS</span>
-        <span class="closer-playbook-name">PROFESIONALES</span>
+        <span class="closer-playbook-mark">3 · VERSIONES</span>
+        <span class="closer-playbook-name">ACTIVABLES</span>
       </div>
-
-      <ol class="closer-strategies">
-        ${estrategias.map((e: any) => `
-        <li class="closer-strategy">
-          <h4 class="closer-strategy-title">${md(String(e.titulo || 'Estrategia'))}</h4>
-          ${e.explicacion ? `<p class="closer-strategy-text">${md(String(e.explicacion))}</p>` : ''}
-          ${e.guion ? `<blockquote class="closer-script"><span class="closer-script-label">Tú</span><p>"${md(String(e.guion))}"</p></blockquote>` : ''}
-          ${e.si_no ? `<blockquote class="closer-script"><span class="closer-script-label">Si dicen que NO</span><p>${md(String(e.si_no))}</p></blockquote>` : ''}
-          ${e.si_si ? `<blockquote class="closer-script"><span class="closer-script-label">Si dicen que SÍ</span><p>${md(String(e.si_si))}</p></blockquote>` : ''}
-        </li>`).join('')}
-      </ol>` : ''}
+      ${versiones.directa ? `<blockquote class="closer-script closer-script-killer"><span class="closer-script-label">Versión directa</span><p>"${md(versiones.directa)}"</p></blockquote>` : ''}
+      ${versiones.empatica ? `<blockquote class="closer-script"><span class="closer-script-label">Versión empática</span><p>"${md(versiones.empatica)}"</p></blockquote>` : ''}` : ''}
 
       ${continuidad.length ? `
       <div class="closer-divider"></div>
@@ -421,31 +428,18 @@ function renderPlaybook(data: any): string {
       <ol class="closer-strategies">
         ${tecnicas.map((t: any) => `
         <li class="closer-strategy">
-          <h4 class="closer-strategy-title">${md(String(t.nombre || 'Técnica'))}${t.maestro ? ` <span class="text-[10px] text-gray-500 font-mono uppercase tracking-widest">· ${md(String(t.maestro))}</span>` : ''}</h4>
+          <h4 class="closer-strategy-title">${md(String(t.nombre || 'Técnica'))}</h4>
           ${t.uso ? `<p class="closer-strategy-text">${md(String(t.uso))}</p>` : ''}
         </li>`).join('')}
       </ol>` : ''}
 
       ${killer ? `
       <div class="closer-divider"></div>
-
       <div class="closer-playbook-title">
         <span class="closer-playbook-mark">FRASE</span>
         <span class="closer-playbook-name">KILLER</span>
       </div>
       <blockquote class="closer-script closer-script-killer"><span class="closer-script-label">Tú</span><p>"${md(killer)}"</p></blockquote>` : ''}
-
-      ${preguntas.length ? `
-      <div class="closer-divider"></div>
-
-      <div class="closer-playbook-title">
-        <span class="closer-playbook-mark">PREGUNTAS</span>
-        <span class="closer-playbook-name">CALIBRADAS</span>
-      </div>
-      <p class="closer-strategy-text closer-calibrated-hint">Úsalas de a UNA; deja que el cliente las resuelva y haz una micro-pausa después de preguntar.</p>
-      <ul class="closer-calibrated">
-        ${preguntas.map((q, i) => `<li class="closer-calibrated-item"><span class="closer-calibrated-num">Q${i + 1}</span><span>${md(q)}</span></li>`).join('')}
-      </ul>` : ''}
 
       ${proximas.length ? `
       <div class="closer-divider"></div>
@@ -470,6 +464,10 @@ function renderPlaybook(data: any): string {
       <ul class="closer-calibrated">
         ${momentos.map((m, i) => `<li class="closer-calibrated-item"><span class="closer-calibrated-num">${i + 1}</span><span>${md(m)}</span></li>`).join('')}
       </ul>` : ''}
+
+      ${citas.length ? `
+      <div class="closer-divider"></div>
+      <p class="closer-strategy-text closer-calibrated-hint">Citas clave: ${citas.map((c: string) => `"${md(c)}"`).join(' · ')}</p>` : ''}
 
       <div class="closer-divider"></div>
 
