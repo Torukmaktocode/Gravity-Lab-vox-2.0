@@ -15,11 +15,10 @@ function getCellClass(value: number): string {
 function computeValue(entry: any, mode: string): number {
   if (mode === 'training') {return entry.training_minutes || 0;}
   if (mode === 'closer') {return Math.floor((entry.closer_count || 0) * 0.5);}
-  if (mode === 'quizz') {return Math.floor((entry.quiz_answers || 0) * 0.5);}
-  // 'all': usar total_minutes de BD (ya incluye training + closer + quiz)
+  // 'all': usar total_minutes de BD (ya incluye uso del asistente + closer)
   // ponytail: != null filtra undefined Y null (a diferencia de !== null)
   if (entry.total_minutes !== null && entry.total_minutes !== undefined) {return entry.total_minutes || 0;}
-  return (entry.training_minutes || 0) + Math.floor((entry.closer_count || 0) * 0.5) + Math.floor((entry.quiz_answers || 0) * 0.5);
+  return (entry.training_minutes || 0) + Math.floor((entry.closer_count || 0) * 0.5);
 }
 
 export function renderWeeklyCalendarGrid(
@@ -79,13 +78,11 @@ export function renderWeeklyCalendarGrid(
 
   const trainingTotal = Object.values(dataMap).reduce((s: number, e: any) => s + (e.training_minutes || 0), 0);
   const closerTotal = Object.values(dataMap).reduce((s: number, e: any) => s + (e.closer_count || 0), 0);
-  const quizzTotal = Object.values(dataMap).reduce((s: number, e: any) => s + (e.quiz_answers || 0), 0);
 
   html += `
     <div style="display:flex;flex-wrap:wrap;gap:3px;justify-content:flex-end;align-items:center;min-height:30px;padding:2px 4px;">
-      <span style="border:1px solid rgba(255,255,255,.1);border-radius:999px;padding:1px 6px;font-size:9px;font-weight:800;color:#9ca3af;background:rgba(255,255,255,.04);white-space:nowrap;">Ent: <strong style="color:#e5e7eb;">${trainingTotal}m</strong></span>
+      <span style="border:1px solid rgba(255,255,255,.1);border-radius:999px;padding:1px 6px;font-size:9px;font-weight:800;color:#9ca3af;background:rgba(255,255,255,.04);white-space:nowrap;">Asist: <strong style="color:#e5e7eb;">${trainingTotal}m</strong></span>
       <span style="border:1px solid rgba(255,255,255,.1);border-radius:999px;padding:1px 6px;font-size:9px;font-weight:800;color:#9ca3af;background:rgba(255,255,255,.04);white-space:nowrap;">Cl: <strong style="color:#e5e7eb;">${closerTotal}</strong></span>
-      <span style="border:1px solid rgba(255,255,255,.1);border-radius:999px;padding:1px 6px;font-size:9px;font-weight:800;color:#9ca3af;background:rgba(255,255,255,.04);white-space:nowrap;">Qz: <strong style="color:#e5e7eb;">${quizzTotal}</strong></span>
     </div>`;
   html += '</div>';
   container.innerHTML = html;
@@ -156,13 +153,11 @@ export function renderAdminWeeklyCalendarGrid(
 
     const trainingTotal = Object.values(dataMap).reduce((s: number, e: any) => s + (e.training_minutes || 0), 0);
     const closerTotal = Object.values(dataMap).reduce((s: number, e: any) => s + (e.closer_count || 0), 0);
-    const quizzTotal = Object.values(dataMap).reduce((s: number, e: any) => s + (e.quiz_answers || 0), 0);
 
     html += `
       <div style="display:flex;flex-wrap:wrap;gap:3px;justify-content:flex-end;align-items:center;min-height:30px;padding:2px 4px;">
-        <span style="border:1px solid rgba(255,255,255,.1);border-radius:999px;padding:1px 6px;font-size:9px;font-weight:800;color:#9ca3af;background:rgba(255,255,255,.04);white-space:nowrap;">Ent: <strong style="color:#e5e7eb;">${trainingTotal}m</strong></span>
+        <span style="border:1px solid rgba(255,255,255,.1);border-radius:999px;padding:1px 6px;font-size:9px;font-weight:800;color:#9ca3af;background:rgba(255,255,255,.04);white-space:nowrap;">Asist: <strong style="color:#e5e7eb;">${trainingTotal}m</strong></span>
         <span style="border:1px solid rgba(255,255,255,.1);border-radius:999px;padding:1px 6px;font-size:9px;font-weight:800;color:#9ca3af;background:rgba(255,255,255,.04);white-space:nowrap;">Cl: <strong style="color:#e5e7eb;">${closerTotal}</strong></span>
-        <span style="border:1px solid rgba(255,255,255,.1);border-radius:999px;padding:1px 6px;font-size:9px;font-weight:800;color:#9ca3af;background:rgba(255,255,255,.04);white-space:nowrap;">Qz: <strong style="color:#e5e7eb;">${quizzTotal}</strong></span>
       </div>`;
   });
 

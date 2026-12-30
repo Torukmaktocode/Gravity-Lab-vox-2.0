@@ -1,5 +1,8 @@
 import { store } from '../lib/store.js';
 import { supaClient } from '../api/supa-client.js';
+import { analyzeCloser, type CloserHistoryItem } from '../lib/closerEngine.js';
+
+const closerHistory: CloserHistoryItem[] = [];
 
 const rotatingPhrases = [
   "Escribe la objeción de tu cliente",
@@ -238,8 +241,6 @@ export function init() {
     const thinkingEl = appendToThread(buildAssistantBubble());
     currentThinking = thinkingEl;
 
-    const isLab = store.currentUser?.id === 'lab-user-001' || window.location.pathname.startsWith('/lab');
-
     const renderResponse = (html: string, tail = '') => `
       <div class="closer-assistant-bubble">
         ${html}
@@ -273,77 +274,39 @@ export function init() {
 
     setButtonState(true);
 
-    if (isLab) {
-      const t0 = performance.now();
-      await new Promise(r => setTimeout(r, 1100));
-      const mock = {
-        tipo_objecion: "Precio",
-        sentimiento_cliente: "Inseguridad por inversión",
-        arquetipo: "Analítico",
-        confianza: "Media",
-        probabilidad_cierre: 72,
-        respuesta_corta: "Entiendo la preocupación por el precio: es una decisión importante. Permíteme mostrarte cómo otros clientes ya recuperaron esta inversión.",
-        respuesta_media: "Es totalmente razonable evaluar el precio antes de decidir. La mayoría de nuestros mejores clientes sintió lo mismo al inicio, pero tras implementarlo descubrieron que el producto se paga solo en pocos meses. Hoy el costo real es seguir sin resolver el problema que ya te está costando dinero y tiempo.",
-        preguntas_calibradas: [
-          "¿Qué tendría que pasar para que el precio dejara de ser un obstáculo?",
-          "¿Cómo encajaría esta inversión dentro de tu presupuesto actual?",
-          "¿Cuándo sería el mejor momento para avanzar juntos?"
-        ],
-        playbook: {
-          paso1: { empatia: `Entiendo que "${text}" te haga dudar — es normal querer estar seguro antes de invertir.`, redireccion: "¿Si te muestro cómo otros clientes recuperaron la inversión en 30 días, lo evaluamos juntos?" },
-          paso2: { tecnica1: "Prueba social (Cialdini) con caso similar", tecnica2: "Ley 6 — Haz que el cliente se sienta comprendido" },
-          paso3: { proxima_jugada: "Probable 'Necesito pensarlo' → responde con urgencia elegante y opción de pago." },
-          paso4: { frase_killer: `Si el precio te preocupa, es porque ves el valor. ¿Avanzamos hoy con garantía y lo dejamos cerrado?` }
-        }
-      };
-      if (stopped) { return; }
-      currentThinking = null;
-      finish(renderPlaybook(mock), t0);
-      setButtonState(false);
-      return;
-    }
-
     const t0 = performance.now();
     try {
       const controller = new AbortController();
       abortController = controller;
       const timeoutId = setTimeout(() => controller.abort(), 120000);
 
-      const res = await fetch(`${store.API_URL}/analizar`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ objecion: text }),
-        signal: controller.signal,
-      });
+      const data = await analyzeCloser(text, closerHistory, controller.signal);
       clearTimeout(timeoutId);
-
-      const data = await res.json();
-
-      if (!res.ok) {
-        setButtonState(false);
-        alert('Error: ' + (data.error || 'Error del servidor'));
-        thinkingEl?.remove();
-        currentThinking = null;
-        return;
-      }
 
       if (stopped) { return; }
       currentThinking = null;
       finish(renderPlaybook(data), t0);
       setButtonState(false);
 
-      if (store.currentUser && supaClient?.saveCloserUsage) {
+      closerHistory.push({ role: 'user', content: text });
+      closerHistory.push({
+        role: 'assistant',
+        content: `${data.diagnostico} Respuesta sugerida: ${data.respuesta_media} Frase killer: ${data.playbook.paso4.frase_killer}`,
+      });
+      if (closerHistory.length > 12) { closerHistory.splice(0, closerHistory.length - 12); }
+
+      if (store.currentUser && store.currentUser.id !== 'lab-user-001' && supaClient?.saveCloserUsage) {
         supaClient.saveCloserUsage({
           user_id: store.currentUser.id,
           framework: 'CloserElite',
           technique: 'Analysis',
-          score: 85,
+          score: data.probabilidad_cierre,
         }).catch(() => {});
       }
     } catch (err: any) {
-      if (stopped) { return; }
+      if (stopped || err?.name === 'AbortError') { return; }
       setButtonState(false);
-      if (err.name !== 'AbortError') { alert('Error al analizar. Intenta de nuevo.'); }
+      alert('Error al analizar. Intenta de nuevo.');
       thinkingEl?.remove();
       currentThinking = null;
     }
@@ -353,26 +316,44 @@ export function init() {
 function renderPlaybook(data: any): string {
   const corta = data.respuesta_corta || '';
   const media = data.respuesta_media || '';
+  const diagnostico = data.diagnostico || '';
   const preguntas: string[] = Array.isArray(data.preguntas_calibradas) ? data.preguntas_calibradas : [];
-  const killer = data.playbook?.paso4?.frase_killer || '';
+  const pb = data.playbook || {};
+  const killer = pb?.paso4?.frase_killer || '';
+  const meta = [
+    data.tipo_objecion ? `Tipo: ${data.tipo_objecion}` : '',
+    data.raiz ? `Raíz: ${data.raiz}` : '',
+    data.sentimiento_cliente ? `Emoción: ${data.sentimiento_cliente}` : '',
+    data.probabilidad_cierre ? `Cierre estimado: ${data.probabilidad_cierre}%` : '',
+  ].filter(Boolean);
+
+  let estrategias: any[] = Array.isArray(data.estrategias) ? data.estrategias : [];
+  if (!estrategias.length) {
+    estrategias = [
+      pb?.paso1 ? { titulo: 'Etiquetar y redirigir (Voss)', explicacion: 'Desactiva la emoción antes de argumentar.', guion: `${pb.paso1.empatia || ''} ${pb.paso1.redireccion || ''}`.trim() } : null,
+      pb?.paso2 ? { titulo: pb.paso2.tecnica1 || 'Técnica de influencia', explicacion: pb.paso2.tecnica2 || 'Sube la certeza en el Diez que falta.', guion: '' } : null,
+      pb?.paso3 ? { titulo: 'Siguiente jugada', explicacion: pb.paso3.proxima_jugada || '', guion: '' } : null,
+    ].filter(Boolean);
+  }
 
   return `
     <div class="closer-analysis closer-conversation">
 
-      <p class="closer-conv-p">${md(`Esa es probablemente la objeción más común en ventas. La buena noticia es que, la mayoría de las veces, **"es caro" no significa un "no" definitivo**. Suele significar una de dos cosas: *"aún no veo el valor suficiente que justifique ese precio"* o *"no tengo el flujo de caja ahora mismo"*.`)}</p>
+      ${meta.length ? `<div class="closer-meta text-[10px] uppercase tracking-widest text-gray-500 font-mono mb-3">${meta.map((m: string) => md(m)).join(' · ')}</div>` : ''}
 
-      <!-- Respuesta corta (2 líneas) -->
+      <p class="closer-conv-p">${md(diagnostico)}</p>
+
       <div class="closer-version closer-version-short">
         <span class="closer-version-tag">Respuesta rápida · 2 líneas</span>
-        <p class="closer-version-text">${md(corta || `Entiendo la preocupación por el precio: es una decisión importante. Permíteme mostrarte cómo otros clientes ya recuperaron esta inversión.`)}</p>
+        <p class="closer-version-text">${md(corta)}</p>
       </div>
 
-      <!-- Respuesta completa (4 líneas) -->
       <div class="closer-version closer-version-full">
         <span class="closer-version-tag">Respuesta profesional · 4 líneas</span>
-        <p class="closer-version-text">${md(media || `Es totalmente razonable evaluar el precio antes de decidir. La mayoría de nuestros mejores clientes sintió lo mismo al inicio, pero tras implementarlo descubrieron que el producto se paga solo en pocos meses. Hoy el costo real es seguir sin resolver el problema que ya te está costando dinero y tiempo.`)}</p>
+        <p class="closer-version-text">${md(media)}</p>
       </div>
 
+      ${estrategias.length ? `
       <div class="closer-divider"></div>
 
       <div class="closer-playbook-title">
@@ -381,32 +362,15 @@ function renderPlaybook(data: any): string {
       </div>
 
       <ol class="closer-strategies">
+        ${estrategias.map((e: any) => `
         <li class="closer-strategy">
-          <h4 class="closer-strategy-title">Empatiza y aísla la objeción</h4>
-          <p class="closer-strategy-text">Nunca discutas ni te pongas a la defensiva. Valida su preocupación y averigua si el precio es el único problema.</p>
-          <blockquote class="closer-script"><span class="closer-script-label">Tú</span><p>"Entiendo completamente. La inversión siempre es un factor importante a considerar. Solo por curiosidad, dejando el precio a un lado, ¿siente que este producto es exactamente lo que necesita para resolver su problema?"</p></blockquote>
-          <blockquote class="closer-script"><span class="closer-script-label">Si dicen que NO</span><p>Entonces el problema no es el precio, es que no has demostrado cómo tu producto soluciona su problema.</p></blockquote>
-          <blockquote class="closer-script"><span class="closer-script-label">Si dicen que SÍ</span><p>Puedes avanzar a negociar cómo hacerlo accesible.</p></blockquote>
-        </li>
-
-        <li class="closer-strategy">
-          <h4 class="closer-strategy-title">Cambia el enfoque de "precio" a "costo de inacción"</h4>
-          <p class="closer-strategy-text">Ayúdale a ver que no hacer nada (o elegir lo más barato e ineficiente) le saldrá más caro a largo plazo.</p>
-          <blockquote class="closer-script"><span class="closer-script-label">Tú</span><p>"Tiene razón, no es la opción más barata del mercado. Pero dígame algo, ¿cuánto le está costando actualmente seguir lidiando con su problema? A veces, la opción más económica termina siendo la más cara si no resuelve el problema de raíz."</p></blockquote>
-        </li>
-
-        <li class="closer-strategy">
-          <h4 class="closer-strategy-title">La técnica "Sentía, Sintieron, Descubrieron"</h4>
-          <p class="closer-strategy-text">Técnica clásica de ventas que genera mucha confianza porque usa prueba social.</p>
-          <blockquote class="closer-script"><span class="closer-script-label">Tú</span><p>"Entiendo perfectamente cómo se siente. De hecho, varios de nuestros mejores clientes sintieron exactamente lo mismo cuando vieron la propuesta por primera vez. Sin embargo, lo que descubrieron después de implementarlo fue que el producto se pagó solo en pocos meses gracias a sus resultados."</p></blockquote>
-        </li>
-
-        <li class="closer-strategy">
-          <h4 class="closer-strategy-title">Divide y minimiza (reducción al absurdo)</h4>
-          <p class="closer-strategy-text">Divide el costo total en meses, semanas o días para que el cerebro del cliente lo procese como algo menor.</p>
-          <blockquote class="closer-script"><span class="closer-script-label">Tú</span><p>"Sé que el monto de golpe suena a mucho. Pero este producto está diseñado para durar años. Si lo dividimos, estamos hablando de menos de lo que cuesta un café al día. ¿Cree que valdría la pena esa inversión diaria para dejar de preocuparse por su problema?"</p></blockquote>
-        </li>
-      </ol>
+          <h4 class="closer-strategy-title">${md(String(e.titulo || 'Estrategia'))}</h4>
+          ${e.explicacion ? `<p class="closer-strategy-text">${md(String(e.explicacion))}</p>` : ''}
+          ${e.guion ? `<blockquote class="closer-script"><span class="closer-script-label">Tú</span><p>"${md(String(e.guion))}"</p></blockquote>` : ''}
+          ${e.si_no ? `<blockquote class="closer-script"><span class="closer-script-label">Si dicen que NO</span><p>${md(String(e.si_no))}</p></blockquote>` : ''}
+          ${e.si_si ? `<blockquote class="closer-script"><span class="closer-script-label">Si dicen que SÍ</span><p>${md(String(e.si_si))}</p></blockquote>` : ''}
+        </li>`).join('')}
+      </ol>` : ''}
 
       ${killer ? `
       <div class="closer-divider"></div>
@@ -415,7 +379,7 @@ function renderPlaybook(data: any): string {
         <span class="closer-playbook-mark">FRASE</span>
         <span class="closer-playbook-name">KILLER</span>
       </div>
-      <blockquote class="closer-script closer-script-killer"><span class="closer-script-label">Tú</span><p>"${killer}"</p></blockquote>` : ''}
+      <blockquote class="closer-script closer-script-killer"><span class="closer-script-label">Tú</span><p>"${md(killer)}"</p></blockquote>` : ''}
 
       ${preguntas.length ? `
       <div class="closer-divider"></div>
@@ -432,7 +396,7 @@ function renderPlaybook(data: any): string {
       <div class="closer-divider"></div>
 
       <div class="closer-conv-p closer-conv-closing">
-        <p>${md('**¿De qué trata tu producto o servicio?** Si me das un poco más de contexto, puedo armarte un guion exacto y adaptado a lo que vendes.')}</p>
+        <p>${md(data.siguiente_paso || '¿Cuál es el siguiente paso más pequeño que podemos cerrar hoy?')}</p>
       </div>
     </div>`;
 }

@@ -1,5 +1,5 @@
 import { toDateStr } from '../lib/utils.js';
-import { IconPlay, IconBolt, IconBook, IconTarget } from './Icons.js';
+import { IconPlay, IconBolt, IconTarget } from './Icons.js';
 
 function getBars(series: number[]): number[] {
   if (series.length === 0) {return [];}
@@ -19,34 +19,29 @@ export function renderDashboardStats(
 
   const totalMins = Object.values(dataMap).reduce((s: number, e: any) => s + (e.training_minutes || 0), 0);
   const totalCloser = Object.values(dataMap).reduce((s: number, e: any) => s + (e.closer_count || 0), 0);
-  const totalQuiz = Object.values(dataMap).reduce((s: number, e: any) => s + (e.quiz_answers || 0), 0);
 
   const dayStrings = days.map(d => toDateStr(d));
   const trainingSeries = dayStrings.map(ds => (dataMap[ds]?.training_minutes || 0));
   const closerSeries = dayStrings.map(ds => (dataMap[ds]?.closer_count || 0));
-  const quizSeries = dayStrings.map(ds => (dataMap[ds]?.quiz_answers || 0));
 
   let avgLabel = 'Promedio All';
   let avgTrend = 'promedio general';
 
-  if (activeMode === 'training') {avgLabel = 'Promedio Entrenamiento'; avgTrend = 'promedio de entrenamiento';}
+  if (activeMode === 'training') {avgLabel = 'Promedio uso del asistente'; avgTrend = 'promedio de uso del asistente';}
   else if (activeMode === 'closer') {avgLabel = 'Promedio Closer'; avgTrend = 'promedio de closer';}
-  else if (activeMode === 'quizz') {avgLabel = 'Promedio Quiz'; avgTrend = 'promedio de quiz';}
 
   const dailyAvgSeries = dayStrings.map((_, i) => {
     const t = trainingSeries[i] || 0;
     const c = Math.floor((closerSeries[i] || 0) * 0.5);
-    const q = Math.floor((quizSeries[i] || 0) * 0.5);
-    return (t + c + q) / Math.max(numSellers, 1);
+    return (t + c) / Math.max(numSellers, 1);
   });
 
   const totalActiveMins = dailyAvgSeries.reduce((a: number, b: number) => a + b, 0);
   const avgValue = (totalActiveMins / Math.max(numSellers * days.length, 1)).toFixed(1);
 
   const stats = [
-    { label: 'Entrenamiento', value: `${totalMins}`, unit: 'MIN', color: 'text-primary', accent: '#7c3aed', accentLight: '#c4b5fd', icon: IconPlay(), trend: 'minutos totales', bars: getBars(trainingSeries), rawValues: trainingSeries },
+    { label: 'Uso del asistente', value: `${totalMins}`, unit: 'MIN', color: 'text-primary', accent: '#7c3aed', accentLight: '#c4b5fd', icon: IconPlay(), trend: 'minutos de uso del asistente', bars: getBars(trainingSeries), rawValues: trainingSeries },
     { label: 'Consultas Closer', value: `${Math.floor(totalCloser * 0.5)}`, unit: 'MIN', color: 'text-primary', accent: '#7c3aed', accentLight: '#a78bfa', icon: IconBolt(), trend: 'consultas totales', bars: getBars(closerSeries), rawValues: closerSeries },
-    { label: 'Quizz Resueltos', value: `${Math.floor(totalQuiz * 0.5)}`, unit: 'MIN', color: 'text-primary', accent: '#7c3aed', accentLight: '#a78bfa', icon: IconBook(), trend: 'respuestas totales', bars: getBars(quizSeries), rawValues: quizSeries },
     { label: avgLabel, value: `${avgValue}`, unit: 'MIN', color: 'text-primary', accent: '#7c3aed', accentLight: '#a78bfa', icon: IconTarget(), trend: avgTrend, bars: getBars(dailyAvgSeries), rawValues: dailyAvgSeries },
   ];
 
