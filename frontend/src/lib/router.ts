@@ -148,20 +148,6 @@ export function createAppRouter(options: any = {}) {
   router.add('/shadow', { view: 'view-copilot', init: options.onCopilot })
   router.add('/bienestar', { view: 'view-wellness', init: options.onWellness })
   router.add('/perfil', { view: 'view-profile', init: options.onProfile })
-  router.add('/admin/dashboard', { view: 'view-dashboard-admin', init: options.onAdminDashboard })
-  router.add('/admin/users', { view: 'view-admin-users', init: options.onAdminUsers })
-  router.add('/admin/metrics', { view: 'view-admin-metrics', init: options.onAdminMetrics })
-  router.add('/admin/audit', { view: 'view-admin-audit', init: options.onAdminAudit })
-  router.add('/admin/company', { view: 'view-admin-company', init: options.onAdminCompany })
-  router.add('/admin/company/invitations', { view: 'view-admin-invitations', init: options.onAdminInvitations })
-  router.add('/admin/whitelist', { view: 'view-admin-whitelist', init: options.onAdminWhitelist })
-  router.add('/admin/knowledge', { view: 'view-admin-knowledge', init: options.onAdminKnowledge })
-  router.add('/knowledge-admin', { view: 'view-admin-knowledge', init: options.onAdminKnowledge })
-  router.add('/admin-users', { view: 'view-admin-users', init: options.onAdminUsers })
-  router.add('/admin-metrics', { view: 'view-admin-metrics', init: options.onAdminMetrics })
-  router.add('/admin-audit', { view: 'view-admin-audit', init: options.onAdminAudit })
-  router.add('/admin-company', { view: 'view-admin-company', init: options.onAdminCompany })
-  router.add('/admin-invitations', { view: 'view-admin-invitations', init: options.onAdminInvitations })
   router.add('/request-demo', { view: 'view-landing', init: options.onRequestDemo })
   router.add('/privacy', { view: 'view-landing', init: options.onPrivacy })
   router.add('/terms', { view: 'view-landing', init: options.onTerms })
@@ -198,16 +184,6 @@ export const SIDEBAR_MAP: Record<string, string> = {
   'copilot': '/shadow',
   'wellness': '/bienestar',
   'profile': '/perfil',
-  'admin-users': '/admin/users',
-  'admin-metrics': '/admin/metrics',
-  'admin-audit': '/admin/audit',
-  'admin-company': '/admin/company',
-  'admin-invitations': '/admin/company/invitations',
-  'superadmin-companies': '/admin/company',
-  'superadmin-users': '/admin/users',
-  'superadmin-whitelist': '/admin/whitelist',
-  'superadmin-knowledge': '/admin/knowledge',
-  'knowledge-admin': '/knowledge-admin',
 }
 
 export function setupSidebarNavigation(router: Router) {

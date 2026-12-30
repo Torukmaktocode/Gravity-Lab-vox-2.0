@@ -53,9 +53,13 @@ jobs:
           aws s3 sync dist/ s3://${{ env.S3_BUCKET }} \
             --delete \
             --cache-control "max-age=31536000,public" \
-            --exclude "index.html"
+            --exclude "index.html" \
+            --exclude "admin.html"
 
           aws s3 cp dist/index.html s3://${{ env.S3_BUCKET }}/index.html \
+            --cache-control "no-cache,no-store,must-revalidate"
+
+          aws s3 cp dist/admin.html s3://${{ env.S3_BUCKET }}/admin.html \
             --cache-control "no-cache,no-store,must-revalidate"
 
       - name: Invalidate CloudFront cache

@@ -25,50 +25,19 @@ import * as Knowledge from './views/Knowledge.js';
 import * as Wellness from './views/Wellness.js';
 import * as Copilot from './views/Copilot.js';
 import * as Profile from './views/Profile.js';
-import * as AdminUsers from './views/AdminUsers.js';
-import * as AdminMetrics from './views/AdminMetrics.js';
-import * as AdminAudit from './views/AdminAudit.js';
-import * as AdminCompany from './views/AdminCompany.js';
-import * as AdminInvitations from './views/AdminInvitations.js';
-import * as AdminWhitelist from './views/AdminWhitelist.js';
-import * as AdminKnowledge from './views/AdminKnowledge.js';
 import * as Products from './views/Products.js';
 import * as Clients from './views/Clients.js';
-import { loadAdminData, getAdminData, setAdminTab, setAdminFilter } from './features/admin-data.js';
+import { loadAdminData, getAdminData } from './features/admin-data.js';
 import { getDisplayName, adminInitials } from './lib/utils.js';
 import { hasExpiredRecoveryLink, isPasswordRecoveryLocation, mapPasswordResetError } from './lib/passwordRecovery.js';
 import { renderDashboardStats } from './components/StatCards.js';
-import { renderWeeklyCalendarGrid, renderAdminWeeklyCalendarGrid } from './components/WeeklyCalendarGrid.js';
+import { renderWeeklyCalendarGrid } from './components/WeeklyCalendarGrid.js';
 import * as TestLab from './views/TestLab.js';
+import { initOpenAITheme } from './lib/theme.js';
+import { buildDateRange, toDateStr, daysInRange, buildDataMap, getWeeklyRankingData, generateSimulatedData, exportXLSX, exportRanking, formatExportDate } from './lib/dashboard-utils.js';
 
-// ── OpenAI White Theme (para /lab y toggle global) ──
-function setOpenAITheme(on: boolean) {
-  document.documentElement.classList.toggle('theme-openai', on);
-  localStorage.setItem('gravity_openai_theme', on ? '1' : '0');
-  // FIX: el dashboard interno sigue SIEMPRE al tema global (storage + evento para resync reactivo)
-  localStorage.setItem('dashboard-theme', on ? 'light' : 'dark');
-  window.dispatchEvent(new CustomEvent('gravity-theme-change', { detail: { on } }));
-  const btn = document.getElementById('lab-theme-toggle');
-  if (btn) { btn.textContent = on ? '◑ Gravity Dark' : '◐ OpenAI White'; }
-}
-function initOpenAITheme() {
-  const saved = localStorage.getItem('gravity_openai_theme');
-  // white por defecto en toda la app si no hay tema guardado
-  const shouldOn = saved ? saved === '1' : true;
-  setOpenAITheme(shouldOn);
-  document.getElementById('lab-theme-toggle')?.addEventListener('click', () => {
-    const isOn = document.documentElement.classList.contains('theme-openai');
-    setOpenAITheme(!isOn);
-  });
-  // toggle global con ?theme=openai o ?theme=dark
-  const params = new URLSearchParams(window.location.search);
-  if (params.get('theme') === 'openai') { setOpenAITheme(true); }
-  if (params.get('theme') === 'dark') { setOpenAITheme(false); }
-}
 initOpenAITheme();
 
-(window as any).setAdminTab = setAdminTab;
-(window as any).setAdminFilter = setAdminFilter;
 
 (window as any).doLogout = async (e?: Event) => {
   if (e) { e.preventDefault(); }
@@ -248,11 +217,9 @@ document.addEventListener('DOMContentLoaded', async () => {
   // El botón "MODO OSCURO" del dashboard se eliminó (2026-10-14): era redundante.
   const dashboardTheme = localStorage.getItem('dashboard-theme') || 'light';
   const viewDashboard = document.getElementById('view-dashboard');
-  const viewDashboardAdmin = document.getElementById('view-dashboard-admin');
 
   function updateDashboardThemeUI(isLight: boolean) {
     if (viewDashboard) { viewDashboard.classList.toggle('light', isLight); }
-    if (viewDashboardAdmin) { viewDashboardAdmin.classList.toggle('light', isLight); }
   }
 
   updateDashboardThemeUI(dashboardTheme === 'light');
@@ -568,6 +535,11 @@ document.addEventListener('DOMContentLoaded', async () => {
   async function initApp() {
     const loader = document.getElementById("app-loader")!;
     let path = window.location.pathname;
+    // El panel de administración vive en su propia app (admin.html)
+    if (path === '/admin' || path.startsWith('/admin/') || path === '/admin.html') {
+      window.location.replace('/admin.html');
+      return;
+    }
     // ── MODO LAB COMO PRINCIPAL: cualquier ruta se sirve como /lab/* (sin auth) ──
     if (!TestLab.isLabPath(path)) {
       const labPath = (path === '/' || path === '') ? '/lab/dashboard' : '/lab' + path;
@@ -705,7 +677,6 @@ document.addEventListener('DOMContentLoaded', async () => {
       onTestDashboard() {
         // mock dashboard sin llamar supabase
         document.getElementById('view-dashboard')?.classList.remove('hidden');
-        document.getElementById('view-dashboard-admin')?.classList.add('hidden');
         // intenta init real pero con mock data
         try { initUserWeeklyDashboard(); } catch { /* lab sin datos */ }
       },
@@ -721,8 +692,6 @@ document.addEventListener('DOMContentLoaded', async () => {
       onLanding() {}, onDashboard() {}, onAlfred() { Alfred.init(); }, onTrainer() { startTrainingTimer(); Trainer.init(viewCtx); },
       onCloser() { Closer.init(); }, onClients() { Clients.init(); }, onProducts() { Products.init(); },
       onKnowledge() { Knowledge.init(); }, onCopilot() { Copilot.init(); }, onWellness() { Wellness.init(); },
-      onProfile() { Profile.init(); }, onResetPassword() {}, onAdminDashboard() {}, onAdminUsers() {}, onAdminMetrics() {},
-      onAdminAudit() {}, onAdminCompany() {}, onAdminInvitations() {}, onAdminWhitelist() {}, onAdminKnowledge() {},
       onRequestDemo() { showLandingSubpageInRouter('view-request-demo', setupDemoForm); },
       onPrivacy() { showLandingSubpageInRouter('view-privacy'); },
       onTerms() { showLandingSubpageInRouter('view-terms'); },
@@ -770,6 +739,12 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (error) { console.error("Error obteniendo perfil:", error); }
     currentProfile = profile || { email: currentUser.email, role: "user" };
     store.currentProfile = currentProfile;
+
+    // Admin/super_admin usa la plataforma de administración (admin.html)
+    if (currentProfile && ['admin', 'super_admin'].includes(currentProfile.role)) {
+      window.location.replace('/admin.html');
+      return;
+    }
 
     const viewCtx: {
       store: typeof store;
@@ -841,14 +816,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       },
       onLanding() { },
       onDashboard(_: any, navToken?: number) {
-        const isAdmin = currentProfile && ['admin', 'super_admin'].includes(currentProfile.role);
-        if (isAdmin) {
-          document.getElementById('view-dashboard')?.classList.add('hidden');
-          document.getElementById('view-dashboard-admin')?.classList.remove('hidden');
-          initAdminWeeklyDashboard(navToken);
-        } else {
-          initUserWeeklyDashboard(navToken);
-        }
+        initUserWeeklyDashboard(navToken);
       },
       onAlfred() { Alfred.init(); },
       onTrainer() { startTrainingTimer(); Trainer.init(viewCtx); },
@@ -862,14 +830,6 @@ document.addEventListener('DOMContentLoaded', async () => {
       onResetPassword() {
         void prepareResetPassword();
       },
-      onAdminDashboard() { AdminMetrics.init(); },
-      onAdminUsers() { AdminUsers.init(); },
-      onAdminMetrics() { AdminMetrics.init(); },
-      onAdminAudit() { AdminAudit.init(); },
-      onAdminCompany() { AdminCompany.init(); },
-      onAdminInvitations() { AdminInvitations.init(); },
-      onAdminWhitelist() { AdminWhitelist.init(); },
-      onAdminKnowledge() { AdminKnowledge.init(); },
       onRequestDemo() { showLandingSubpageInRouter('view-request-demo', setupDemoForm); },
       onPrivacy() { showLandingSubpageInRouter('view-privacy'); },
       onTerms() { showLandingSubpageInRouter('view-terms'); },
@@ -919,22 +879,6 @@ document.addEventListener('DOMContentLoaded', async () => {
       if (initialEl) { initialEl.classList.add('hidden'); }
     }
 
-    if (isAdmin) {
-      document.getElementById('admin-nav-section')!.classList.remove('hidden');
-    }
-
-    if (profile.role === 'super_admin') {
-      // Super admin: show dedicated super-admin section, hide regular admin section
-      document.getElementById('admin-nav-section')!.classList.add('hidden');
-      document.getElementById('superadmin-nav-section')!.classList.remove('hidden');
-
-      // Hide all training/sales modules — super_admin only manages the platform
-      const targetsToHide = ['alfred', 'trainer', 'assistant', 'closer', 'knowledge', 'copilot', 'wellness'];
-      targetsToHide.forEach(target => {
-        const item = document.querySelector(`.nav-item[data-target="${target}"]`);
-        if (item) { item.classList.add('hidden'); }
-      });
-    }
   }
 
   function showAuthModal() {
@@ -1471,109 +1415,15 @@ document.addEventListener('DOMContentLoaded', async () => {
     customStart: null as string | null, customEnd: null as string | null
   };
 
-  const adminCalState: any = {
-    view: 'week', mode: 'all', offsetWeeks: 0, seller: 'all', simulated: false, data: [],
-    customStart: null as string | null, customEnd: null as string | null
-  };
 
   let latestUserRankingData: any[] = [];
-  let latestAdminRankingData: any[] = [];
 
-  function buildDateRange(view: string, offsetWeeks: number): { start: Date; end: Date } {
-    const now = new Date();
-    let start: Date, end: Date;
-    if (view === 'day') {
-      const d = new Date(now);
-      d.setDate(d.getDate() + offsetWeeks);
-      start = end = new Date(d);
-    } else if (view === 'week') {
-      const startOfWeek = new Date(now);
-      const day = now.getDay() || 7;
-      startOfWeek.setDate(now.getDate() - day + 1 + offsetWeeks * 7);
-      start = startOfWeek;
-      end = new Date(startOfWeek);
-      end.setDate(startOfWeek.getDate() + 6);
-    } else {
-      const yr = now.getFullYear();
-      const mo = now.getMonth() + offsetWeeks;
-      start = new Date(yr, mo, 1);
-      end = new Date(yr, mo + 1, 0);
-    }
-    return { start, end };
-  }
-
-  function toDateStr(d: Date): string {
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-  }
-
-  function daysInRange(start: Date, end: Date): Date[] {
-    const days: Date[] = [];
-    const cur = new Date(start);
-    while (cur <= end) {
-      days.push(new Date(cur));
-      cur.setDate(cur.getDate() + 1);
-    }
-    return days;
-  }
-
-  // Calendar grid, stat cards, and ranking components extracted to src/components/
-
-  function buildDataMap(metrics: any[]): Record<string, any> {
-    const map: Record<string, any> = {};
-    metrics.forEach(m => {
-      if (!map[m.day]) { map[m.day] = { training_minutes: 0, total_minutes: 0, closer_count: 0, quiz_answers: 0 }; }
-      // ponytail: daily_metrics tiene PK (user_id, day) → 1 fila por día
-      // Si hay múltiples (admin view), acumular correctamente
-      map[m.day].training_minutes += m.training_minutes || 0;
-      map[m.day].closer_count += m.closer_count || 0;
-      map[m.day].quiz_answers += m.quiz_answers || 0;
-      map[m.day].total_minutes += m.total_minutes || 0;
-    });
-    return map;
-  }
 
   // Stat cards extracted to src/components/StatCards.ts
 
-  function getWeeklyRankingData(days: Date[], rangeMetrics: any[]): any[] {
-    const dayStrs = days.map(d => toDateStr(d));
-    return getAdminData().sellers.map((seller: any) => {
-      const sellerMetrics = rangeMetrics.filter((m: any) => m.user_id === seller.id);
-      const dataMap = buildDataMap(sellerMetrics);
-      let totalMinutes = 0;
-      const missedTrainingDays: string[] = [];
-
-      dayStrs.forEach((dStr: string) => {
-        const dayData = dataMap[dStr] || { training_minutes: 0, closer_count: 0, quiz_answers: 0 };
-        const training = dayData.training_minutes || 0;
-        const closer = dayData.closer_count || 0;
-        const quiz = dayData.quiz_answers || 0;
-        const mins = training + (closer * 0.5) + (quiz * 0.5);
-        totalMinutes += mins;
-        if (training === 0) {
-          const dateObj = days[dayStrs.indexOf(dStr)];
-          const label = ["DOM", "LUN", "MAR", "MIE", "JUE", "VIE", "SAB"][dateObj.getDay()];
-          missedTrainingDays.push(label);
-        }
-      });
-
-      return { ...seller, totalMinutes: Math.round(totalMinutes), missedTrainingDays };
-    }).sort((a: any, b: any) => b.totalMinutes - a.totalMinutes);
-  }
 
   // Weekly ranking extracted to src/components/WeeklyRanking.ts
 
-  function generateSimulatedData(days: Date[]): Record<string, any> {
-    const map: Record<string, any> = {};
-    days.forEach(d => {
-      const ds = toDateStr(d);
-      if (Math.random() > 0.25) {
-        map[ds] = { training_minutes: Math.floor(Math.random() * 90), closer_count: Math.floor(Math.random() * 30), quiz_answers: Math.floor(Math.random() * 20) };
-      } else {
-        map[ds] = { training_minutes: 0, closer_count: 0, quiz_answers: 0 };
-      }
-    });
-    return map;
-  }
 
   async function initUserWeeklyDashboard(navToken?: number) {
     const router = (window as any).__router;
@@ -1679,169 +1529,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
   }
 
-  async function initAdminWeeklyDashboard(navToken?: number) {
-    document.getElementById('downloadBtn')?.setAttribute('hidden', '');
-    const router = (window as any).__router;
-    const isCurrent = () => !navToken || !router || router.isCurrentNav(navToken);
-    const isSuperAdmin = currentProfile && currentProfile.role === 'super_admin';
-    const superAdminFilterEl = document.getElementById('superAdminCompanyFilter') as HTMLSelectElement;
-    let overrideCompanyId: string | undefined = undefined;
-
-    if (isSuperAdmin && superAdminFilterEl) {
-      superAdminFilterEl.classList.remove('hidden');
-      if (superAdminFilterEl.options.length <= 1) {
-        const companies = await supaClient.getAllCompanies();
-        if (!isCurrent()) {return;}
-        companies.forEach((c: any) => {
-          const opt = document.createElement('option');
-          opt.value = c.id;
-          opt.textContent = c.name;
-          superAdminFilterEl.appendChild(opt);
-        });
-      }
-      if (superAdminFilterEl.value !== 'all') {
-        overrideCompanyId = superAdminFilterEl.value;
-      }
-    }
-
-    await loadAdminData(overrideCompanyId);
-    if (!isCurrent()) {return;}
-
-    const { start, end } = buildDateRange(adminCalState.view, adminCalState.offsetWeeks);
-    const days = daysInRange(start, end);
-    const startStr = toDateStr(start);
-    const endStr = toDateStr(end);
-
-    let dataMap: Record<string, any>;
-    if (adminCalState.simulated) { dataMap = generateSimulatedData(days); }
-    else {
-      try {
-        const metrics = overrideCompanyId 
-          ? await supaClient.getCompanyDailyMetrics(overrideCompanyId, 5000)
-          : await supaClient.getDailyMetricsRange(null, 5000); // this gets fallback metrics
-        if (!isCurrent()) {return;}
-        let filtered = metrics.filter((m: any) => m.day >= startStr && m.day <= endStr);
-        if (adminCalState.seller !== 'all') { filtered = filtered.filter((m: any) => m.user_id === adminCalState.seller); }
-        dataMap = buildDataMap(filtered);
-      } catch {
-        dataMap = generateSimulatedData(days);
-      }
-    }
-
-    const sellerFilterEl = document.getElementById('sellerFilter') as HTMLSelectElement;
-    if (sellerFilterEl && getAdminData().sellers.length > 0) {
-      // Always reset seller filter options when switching companies
-      sellerFilterEl.innerHTML = '<option value="all">Todos los vendedores</option>';
-      getAdminData().sellers.forEach((s: any) => {
-        const opt = document.createElement('option');
-        opt.value = s.id;
-        opt.textContent = s.name;
-        sellerFilterEl.appendChild(opt);
-      });
-      // Keep previous selection if valid
-      if (getAdminData().sellers.find((s:any) => s.id === adminCalState.seller)) {
-        sellerFilterEl.value = adminCalState.seller;
-      } else {
-        adminCalState.seller = 'all';
-      }
-    }
-
-    let sellerDataMaps: any[];
-    if (adminCalState.simulated) {
-      const DEMO_SELLERS = getAdminData().sellers.length > 0
-        ? getAdminData().sellers
-        : [
-          { id: 'demo1', name: 'Yoshira', lv: 'elite', pts: { w: 1200, d: 80, m: 4000 }, tr: { w: 120, d: 0, m: 600 }, cl: { w: 30, d: 0, m: 120 }, quiz: 75, streak: 4 },
-          { id: 'demo2', name: 'Carmen', lv: 'agente', pts: { w: 900, d: 60, m: 3200 }, tr: { w: 90, d: 0, m: 400 }, cl: { w: 25, d: 0, m: 80 }, quiz: 65, streak: 3 },
-          { id: 'demo3', name: 'Mary', lv: 'agente', pts: { w: 750, d: 40, m: 2800 }, tr: { w: 75, d: 0, m: 340 }, cl: { w: 20, d: 0, m: 70 }, quiz: 60, streak: 2 },
-          { id: 'demo4', name: 'Emilio', lv: 'novato', pts: { w: 450, d: 30, m: 1800 }, tr: { w: 45, d: 0, m: 220 }, cl: { w: 10, d: 0, m: 50 }, quiz: 40, streak: 1 },
-          { id: 'demo5', name: 'Jessica', lv: 'novato', pts: { w: 300, d: 10, m: 1200 }, tr: { w: 30, d: 0, m: 160 }, cl: { w: 5, d: 0, m: 30 }, quiz: 35, streak: 0 },
-          { id: 'demo6', name: 'Santiago', lv: 'agente', pts: { w: 820, d: 55, m: 3000 }, tr: { w: 80, d: 0, m: 360 }, cl: { w: 22, d: 0, m: 90 }, quiz: 68, streak: 5 },
-        ];
-      const sellersToShow = adminCalState.seller === 'all' ? DEMO_SELLERS : DEMO_SELLERS.filter((s: any) => s.id === adminCalState.seller);
-      sellerDataMaps = sellersToShow.map((seller: any) => ({ seller, dataMap: generateSimulatedData(days) }));
-    } else {
-      try {
-        const allMetrics = await supaClient.getDailyMetricsRange(null, 5000);
-        const rangeMetrics = allMetrics.filter((m: any) => m.day >= startStr && m.day <= endStr);
-        const sellersToShow = adminCalState.seller === 'all' ? getAdminData().sellers : getAdminData().sellers.filter((s: any) => s.id === adminCalState.seller);
-        sellerDataMaps = sellersToShow.map((seller: any) => {
-          const sellerMetrics = rangeMetrics.filter((m: any) => m.user_id === seller.id);
-          return { seller, dataMap: buildDataMap(sellerMetrics) };
-        });
-        if (sellerDataMaps.length === 0) { sellerDataMaps = [{ seller: { name: 'Equipo' }, dataMap }]; }
-      } catch {
-        sellerDataMaps = [{ seller: { name: 'Equipo' }, dataMap }];
-      }
-    }
-
-    if (sellerDataMaps && sellerDataMaps.length > 0) {
-      renderAdminWeeklyCalendarGrid('adminWeeklyCalendar', days, sellerDataMaps, adminCalState.mode, 'adminWeeklyAverage');
-    } else {
-      renderWeeklyCalendarGrid('adminWeeklyCalendar', days, dataMap, adminCalState.mode, 'adminWeeklyAverage', 'Equipo', 'EQ');
-    }
-
-    dataMap = {};
-    days.forEach(day => {
-      const ds = toDateStr(day);
-      dataMap[ds] = { training_minutes: 0, closer_count: 0, quiz_answers: 0 };
-    });
-    if (sellerDataMaps && sellerDataMaps.length > 0) {
-      sellerDataMaps.forEach((sdm: any) => {
-        Object.keys(sdm.dataMap).forEach(ds => {
-          if (!dataMap[ds]) { dataMap[ds] = { training_minutes: 0, closer_count: 0, quiz_answers: 0 }; }
-          dataMap[ds].training_minutes += sdm.dataMap[ds].training_minutes || 0;
-          dataMap[ds].closer_count += sdm.dataMap[ds].closer_count || 0;
-          dataMap[ds].quiz_answers += sdm.dataMap[ds].quiz_answers || 0;
-        });
-      });
-    }
-
-    const numSellers = (sellerDataMaps && sellerDataMaps.length > 0) ? sellerDataMaps.length : 1;
-    renderDashboardStats('adminStats', dataMap, days, adminCalState.mode, numSellers);
-
-    const adminRankEl = document.getElementById('adminRanking');
-    if (adminRankEl && getAdminData().sellers.length > 0) {
-      let rankingData: any[];
-      if (adminCalState.simulated) {
-        rankingData = getAdminData().sellers.map((s: any) => {
-          const totalMinutes = Math.floor(100 + Math.random() * 500);
-          const labels = ["LUN", "MAR", "MIE", "JUE", "VIE"];
-          const missedTrainingDays = labels.filter(() => Math.random() > 0.6);
-          return { ...s, totalMinutes, missedTrainingDays };
-        }).sort((a: any, b: any) => b.totalMinutes - a.totalMinutes);
-      } else {
-        const rangeMetrics = getAdminData().dailyMetrics.filter((m: any) => m.day >= startStr && m.day <= endStr);
-        rankingData = getWeeklyRankingData(days, rangeMetrics);
-      }
-      latestAdminRankingData = rankingData;
-      adminRankEl.innerHTML = `
-        <div class="rank-head">
-          <span></span>
-          <span>Nombre</span>
-          <span>Minutos totales</span>
-          <span>Faltas</span>
-        </div>
-      ` + rankingData.slice(0, 10).map((s: any, index: number) => {
-        const initials = adminInitials(s.name);
-        return `
-          <div class="rank-row">
-            <span class="rank-number">${index + 1}</span>
-            <div class="seller">
-              <span class="mini-avatar">${initials}</span>
-              <span>${s.name}</span>
-            </div>
-            <span class="ranking-value">${s.totalMinutes} min</span>
-            <span class="ranking-miss">
-              <strong>${s.missedTrainingDays.length} ${s.missedTrainingDays.length === 1 ? 'día' : 'días'}</strong>
-              ${s.missedTrainingDays.length ? s.missedTrainingDays.join(", ") : "Sin faltas"}
-            </span>
-          </div>`;
-      }).join("");
-    }
-
-    document.getElementById('downloadBtn')?.classList.remove('hidden');
-  }
 
   // USER calendar control event listeners
   document.querySelectorAll('[data-activity-mode]').forEach(btn => {
@@ -1902,118 +1589,19 @@ document.addEventListener('DOMContentLoaded', async () => {
   document.getElementById('rangeStartInput')?.addEventListener('change', (e) => { calState.customStart = (e.target as HTMLInputElement).value; initUserWeeklyDashboard(); });
   document.getElementById('rangeEndInput')?.addEventListener('change', (e) => { calState.customEnd = (e.target as HTMLInputElement).value; initUserWeeklyDashboard(); });
 
-  // ADMIN calendar control event listeners
-  document.querySelectorAll('[data-admin-activity-mode]').forEach(btn => {
-    btn.addEventListener('click', () => {
-      adminCalState.mode = (btn as HTMLElement).dataset.adminActivityMode;
-      document.querySelectorAll('[data-admin-activity-mode]').forEach(b => {
-        b.classList.remove('active', 'bg-primary', 'text-black');
-        b.classList.add('text-gray-300');
-      });
-      btn.classList.add('active', 'bg-primary', 'text-black');
-      btn.classList.remove('text-gray-300');
-      initAdminWeeklyDashboard();
-    });
-  });
-
-  document.querySelectorAll('[data-admin-calendar-view]').forEach(btn => {
-    btn.addEventListener('click', () => {
-      adminCalState.view = (btn as HTMLElement).dataset.adminCalendarView;
-      adminCalState.offsetWeeks = 0;
-      document.querySelectorAll('[data-admin-calendar-view], #adminTodayWeek').forEach(b => {
-        if (!b) { return; }
-        b.classList.remove('active', 'border-primary/20', 'bg-primary/10', 'text-primary');
-        b.classList.add('border-white/5', 'bg-secondary/20', 'text-gray-400', 'hover:text-white');
-        const span = b.querySelector('span');
-        if (span) { span.classList.remove('text-primary/70'); span.classList.add('text-gray-500'); }
-      });
-      btn.classList.add('active', 'border-primary/20', 'bg-primary/10', 'text-primary');
-      btn.classList.remove('border-white/5', 'bg-secondary/20', 'text-gray-400', 'hover:text-white');
-      const span = btn.querySelector('span');
-      if (span) { span.classList.add('text-primary/70'); span.classList.remove('text-gray-500'); }
-      initAdminWeeklyDashboard();
-    });
-  });
-
-  document.getElementById('adminPrevRange')?.addEventListener('click', () => { adminCalState.offsetWeeks--; initAdminWeeklyDashboard(); });
-  document.getElementById('adminNextRange')?.addEventListener('click', () => { adminCalState.offsetWeeks++; initAdminWeeklyDashboard(); });
-  document.getElementById('adminTodayWeek')?.addEventListener('click', (e) => {
-    adminCalState.offsetWeeks = 0;
-    adminCalState.customStart = null;
-    adminCalState.customEnd = null;
-    if (document.getElementById('adminRangeStartInput')) { (document.getElementById('adminRangeStartInput') as HTMLInputElement).value = ''; }
-    if (document.getElementById('adminRangeEndInput')) { (document.getElementById('adminRangeEndInput') as HTMLInputElement).value = ''; }
-    document.querySelectorAll('[data-admin-calendar-view]').forEach(b => {
-      b.classList.remove('active', 'border-primary/20', 'bg-primary/10', 'text-primary');
-      b.classList.add('border-white/5', 'bg-secondary/20', 'text-gray-400', 'hover:text-white');
-      const span = b.querySelector('span');
-      if (span) { span.classList.remove('text-primary/70'); span.classList.add('text-gray-500'); }
-    });
-    const btn = e.currentTarget as HTMLElement;
-    btn.classList.add('active', 'border-primary/20', 'bg-primary/10', 'text-primary');
-    btn.classList.remove('border-white/5', 'bg-secondary/20', 'text-gray-400', 'hover:text-white');
-    const span = btn.querySelector('span');
-    if (span) { span.classList.add('text-primary/70'); span.classList.remove('text-gray-500'); }
-    adminCalState.view = 'week'; // ponytail: semana completa con hoy resaltado
-    initAdminWeeklyDashboard();
-  });
-
-  document.getElementById('sellerFilter')?.addEventListener('change', (e) => { adminCalState.seller = (e.target as HTMLSelectElement).value; initAdminWeeklyDashboard(); });
-  document.getElementById('superAdminCompanyFilter')?.addEventListener('change', () => { 
-    // Reset seller filter when switching company to prevent orphaned selections
-    adminCalState.seller = 'all'; 
-    initAdminWeeklyDashboard(); 
-  });
-  document.getElementById('adminRangeStartInput')?.addEventListener('change', (e) => { adminCalState.customStart = (e.target as HTMLInputElement).value; initAdminWeeklyDashboard(); });
-  document.getElementById('adminRangeEndInput')?.addEventListener('change', (e) => { adminCalState.customEnd = (e.target as HTMLInputElement).value; initAdminWeeklyDashboard(); });
-
-  document.getElementById('adminViewAllBtn')?.addEventListener('click', () => {
-    const rankEl = document.getElementById('adminRanking');
-    if (rankEl) { rankEl.style.maxHeight = rankEl.style.maxHeight ? '' : 'none'; }
-  });
 
   document.getElementById('userReportDropdownBtn')?.addEventListener('click', (e) => {
     e.stopPropagation();
     document.getElementById('userReportDropdownMenu')?.classList.toggle('hidden');
   });
 
-  document.getElementById('adminReportDropdownBtn')?.addEventListener('click', (e) => {
-    e.stopPropagation();
-    document.getElementById('adminReportDropdownMenu')?.classList.toggle('hidden');
-  });
 
   document.addEventListener('click', (e) => {
     const userDropdown = document.getElementById('userReportDropdownMenu');
     const userBtn = document.getElementById('userReportDropdownBtn');
     if (userDropdown && userBtn && !userBtn.contains(e.target as Node) && !userDropdown.contains(e.target as Node)) { userDropdown.classList.add('hidden'); }
-    const adminDropdown = document.getElementById('adminReportDropdownMenu');
-    const adminBtn = document.getElementById('adminReportDropdownBtn');
-    if (adminDropdown && adminBtn && !adminBtn.contains(e.target as Node) && !adminDropdown.contains(e.target as Node)) { adminDropdown.classList.add('hidden'); }
   });
 
-  function exportXLSX(rows: any[], filename: string) {
-    if (typeof (window as any).XLSX === 'undefined') {
-      alert("La librería para exportar a Excel no se ha cargado. Por favor, comprueba tu conexión.");
-      return;
-    }
-    const ws = (window as any).XLSX.utils.aoa_to_sheet(rows);
-    const wb = (window as any).XLSX.utils.book_new();
-    (window as any).XLSX.utils.book_append_sheet(wb, ws, "Reporte");
-    (window as any).XLSX.writeFile(wb, filename);
-  }
-
-  function exportRanking(rankingData: any[], filename: string) {
-    if (!rankingData || rankingData.length === 0) { alert("No hay datos de ranking disponibles para exportar."); return; }
-    const rows = [['Nombre', 'Tiempo total entrenando', 'Número de faltas', 'Días sin entrenamiento']];
-    rankingData.forEach((s: any) => {
-      const name = s.name || 'Agente';
-      const time = `${s.totalMinutes} min`;
-      const misses = s.missedTrainingDays ? s.missedTrainingDays.length : 0;
-      const missedDays = s.missedTrainingDays && s.missedTrainingDays.length > 0 ? s.missedTrainingDays.join(', ') : 'Sin faltas';
-      rows.push([name, time, misses, missedDays]);
-    });
-    exportXLSX(rows, filename);
-  }
 
   document.getElementById('userViewAllBtn')?.addEventListener('click', () => {
     const rankEl = document.getElementById('ranking');
@@ -2024,16 +1612,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     exportRanking(latestUserRankingData, `ranking_vendedor_${toDateStr(new Date())}.xlsx`);
   });
 
-  document.getElementById('adminDownloadRankingBtn')?.addEventListener('click', () => {
-    exportRanking(latestAdminRankingData, `ranking_equipo_${toDateStr(new Date())}.xlsx`);
-  });
 
-  function formatExportDate(date: Date): string {
-    const day = String(date.getDate()).padStart(2, '0');
-    const month = String(date.getMonth() + 1).padStart(2, '0');
-    const year = String(date.getFullYear()).slice(-2);
-    return `${day}.${month}.${year}`;
-  }
 
   document.getElementById('userDownloadBtn')?.addEventListener('click', async () => {
     let dataMap: Record<string, any>;
@@ -2094,171 +1673,4 @@ document.addEventListener('DOMContentLoaded', async () => {
     exportXLSX(rows, `reporte_entrenamiento_${toDateStr(new Date())}.xlsx`);
   });
 
-  document.getElementById('downloadBtn')?.addEventListener('click', async () => {
-    const { start, end } = buildDateRange(adminCalState.view, adminCalState.offsetWeeks);
-    const days = daysInRange(start, end);
-    const startStr = toDateStr(start);
-    const endStr = toDateStr(end);
-
-    let dataMap: Record<string, any>;
-    let sellerDataMaps: any[];
-
-    if (adminCalState.simulated) {
-      dataMap = generateSimulatedData(days);
-      const DEMO_SELLERS_LIST = getAdminData().sellers.length > 0
-        ? getAdminData().sellers
-        : [
-          { id: 'demo1', name: 'Yoshira' },
-          { id: 'demo2', name: 'Carmen' },
-          { id: 'demo3', name: 'Mary' },
-          { id: 'demo4', name: 'Emilio' },
-          { id: 'demo5', name: 'Jessica' },
-          { id: 'demo6', name: 'Santiago' }
-        ];
-      const sellersToShow = adminCalState.seller === 'all'
-        ? DEMO_SELLERS_LIST
-        : DEMO_SELLERS_LIST.filter((s: any) => s.id === adminCalState.seller);
-      sellerDataMaps = sellersToShow.map((seller: any) => ({
-        seller,
-        dataMap: generateSimulatedData(days)
-      }));
-    } else {
-      try {
-        const allMetrics = await supaClient.getDailyMetricsRange(null, 5000);
-        let filtered = allMetrics.filter((m: any) => m.day >= startStr && m.day <= endStr);
-        if (adminCalState.seller !== 'all') {
-          filtered = filtered.filter((m: any) => m.user_id === adminCalState.seller);
-        }
-        dataMap = buildDataMap(filtered);
-
-        const sellersToShow = adminCalState.seller === 'all'
-          ? getAdminData().sellers
-          : getAdminData().sellers.filter((s: any) => s.id === adminCalState.seller);
-
-        sellerDataMaps = sellersToShow.map((seller: any) => {
-          const sellerMetrics = allMetrics.filter((m: any) => m.user_id === seller.id && m.day >= startStr && m.day <= endStr);
-          return { seller, dataMap: buildDataMap(sellerMetrics) };
-        });
-      } catch {
-        dataMap = generateSimulatedData(days);
-        sellerDataMaps = [{ seller: { name: 'Equipo' }, dataMap }];
-      }
-    }
-
-    const totalMins = Object.values(dataMap).reduce((s: number, e: any) => s + (e.training_minutes || 0), 0);
-    const totalCloser = Object.values(dataMap).reduce((s: number, e: any) => s + (e.closer_count || 0), 0);
-    const totalQuiz = Object.values(dataMap).reduce((s: number, e: any) => s + (e.quiz_answers || 0), 0);
-    const activeDays = Object.values(dataMap).filter((e: any) => (e.training_minutes || 0) + (e.closer_count || 0) > 0).length;
-    const weeklyAverageEl = document.getElementById('adminWeeklyAverage');
-    const weeklyAverageVal = weeklyAverageEl ? weeklyAverageEl.textContent : '0 min';
-
-    const rows: any[] = [
-      ['RESUMEN DE ENTRENAMIENTO - GRAVITY SYMBIOSIS'],
-      ['Rango de Fechas', `${toDateStr(start)} a ${toDateStr(end)}`],
-      ['Promedio Semanal', weeklyAverageVal],
-      [],
-      ['Métrica', 'Total Acumulado'],
-      ['Entrenamiento', `${totalMins} MIN`],
-      ['Consultas Closer', `${totalCloser} QTY`],
-      ['Quizz Resueltos', `${totalQuiz} QTY`],
-      ['Días Activos', `${activeDays} DÍAS`],
-      [],
-      [],
-      ['DETALLE DIARIO POR ACTIVIDAD'],
-      ['Fecha', 'Entrenamiento (min)', 'Consultas Closer', 'Quiz Resueltos', 'Activo']
-    ];
-
-    days.forEach(day => {
-      const ds = toDateStr(day);
-      const entry = dataMap[ds] || {};
-      const active = (entry.training_minutes || 0) > 0 || (entry.closer_count || 0) > 0 ? 'SI' : 'NO';
-      rows.push([ds, entry.training_minutes || 0, entry.closer_count || 0, entry.quiz_answers || 0, active]);
-    });
-
-    rows.push([], [], ['REPORTE DE ENTRENAMIENTO', '', '', '', '', 'TODOS']);
-    rows.push(['Periodos:', `Fecha Inicio: ${startStr}`, '', '', '-', `Fecha Fin: ${endStr}`]);
-    const numDays = days.length || 1;
-    let overallEntM = 0, overallClM = 0, overallQzM = 0;
-    sellerDataMaps.forEach((sdm: any) => {
-      days.forEach(day => {
-        const ds = toDateStr(day);
-        const entry = sdm.dataMap[ds] || {};
-        overallEntM += entry.training_minutes || 0;
-        overallClM += (entry.closer_count || 0) * 0.5;
-        overallQzM += (entry.quiz_answers || 0) * 0.5;
-      });
-    });
-    const avgTimeAll = ((overallEntM + overallClM + overallQzM) / numDays).toFixed(2);
-    rows.push(['Promedio del Periodo:', '', '', `${avgTimeAll} min`]);
-    rows.push([]);
-
-    const headerRow: any[] = ['Vendedor'];
-    const subHeaderRow: any[] = [''];
-    days.forEach(day => {
-      headerRow.push(toDateStr(day), '', '');
-      subHeaderRow.push('ENT', 'CL', 'QZ');
-    });
-    headerRow.push('TOTAL DEL PERIODO', '', '', 'PROMEDIO DEL PERIODO', '', '', 'Dias Activos', '', '', 'tiempo total', 'promedio total', 'dias Activos General');
-    subHeaderRow.push('ENT', 'CL', 'QZ', 'ENT', 'CL', 'QZ', 'ENT', 'CL', 'QZ', '', '', '');
-    rows.push(headerRow, subHeaderRow);
-
-    const dailyTotals = days.map(() => ({ ent: 0, cl: 0, qz: 0 }));
-    let grandTotalEnt = 0, grandTotalCl = 0, grandTotalQz = 0;
-    let grandTotalTime = 0;
-
-    sellerDataMaps.forEach((sdm: any) => {
-      const row: any[] = [sdm.seller.name];
-      let tEnt = 0, tCl = 0, tQz = 0, aEnt = 0, aCl = 0, aQz = 0, aGen = 0;
-
-      days.forEach((day, idx) => {
-        const ds = toDateStr(day);
-        const entry = sdm.dataMap[ds] || {};
-        const ent = entry.training_minutes || 0;
-        const cl = (entry.closer_count || 0) * 0.5;
-        const qz = (entry.quiz_answers || 0) * 0.5;
-
-        tEnt += ent; tCl += cl; tQz += qz;
-        if (ent > 0) { aEnt++; }
-        if (cl > 0) { aCl++; }
-        if (qz > 0) { aQz++; }
-        if (ent > 0 || cl > 0 || qz > 0) { aGen++; }
-
-        dailyTotals[idx].ent += ent; dailyTotals[idx].cl += cl; dailyTotals[idx].qz += qz;
-        row.push(ent, cl, qz);
-      });
-
-      grandTotalEnt += tEnt; grandTotalCl += tCl; grandTotalQz += tQz;
-      const totalTime = tEnt + tCl + tQz;
-      grandTotalTime += totalTime;
-
-      row.push(tEnt, tCl, tQz);
-      row.push((tEnt / numDays).toFixed(2), (tCl / numDays).toFixed(2), (tQz / numDays).toFixed(2));
-      row.push(aEnt, aCl, aQz);
-      row.push(totalTime, (totalTime / numDays).toFixed(2), aGen);
-      rows.push(row);
-    });
-
-    const totalRow: any[] = ['TOTAL del Dia'];
-    days.forEach((day, idx) => {
-      totalRow.push(dailyTotals[idx].ent, dailyTotals[idx].cl, dailyTotals[idx].qz);
-    });
-    totalRow.push(grandTotalEnt, grandTotalCl, grandTotalQz, '', '', '', '', '', '', grandTotalTime, (grandTotalTime / numDays).toFixed(2), '');
-    rows.push(totalRow);
-
-    const numSellers = sellerDataMaps.length || 1;
-    const avgRow: any[] = ['Promedio del Dia'];
-    days.forEach((day, idx) => {
-      avgRow.push((dailyTotals[idx].ent / numSellers).toFixed(2), (dailyTotals[idx].cl / numSellers).toFixed(2), (dailyTotals[idx].qz / numSellers).toFixed(2));
-    });
-    rows.push(avgRow);
-
-    rows.push([], [], ['MÉTRICAS GLOBALES']);
-    rows.push(['Total Entrenamiento', `${totalMins} MIN`]);
-    rows.push(['Total Consultas Closer', `${totalCloser} QTY`]);
-    rows.push(['Total Quizz Resueltos', `${totalQuiz} QTY`]);
-    rows.push(['Días Activos', `${activeDays} DÍAS`]);
-    rows.push(['Fecha de Exportación', formatExportDate(new Date())]);
-
-    exportXLSX(rows, `reporte_equipo_${toDateStr(new Date())}.xlsx`);
-  });
 });
